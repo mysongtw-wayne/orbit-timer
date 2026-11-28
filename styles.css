@@ -836,6 +836,13 @@ body {
   opacity: 1;
 }
 
+/* 執行中任務的 1/4 透明扇形（連接至時鐘圓心） */
+.ongoing-sector {
+  fill-opacity: 0.25;
+  stroke: none;
+  pointer-events: none;
+}
+
 /* 跨白天與晚上交界的外圈↔內圈橋接連線 */
 .cross-bridge-line {
   fill: none;
@@ -1037,7 +1044,8 @@ body {
   opacity: 1;
 }
 
-/* 即時時鐘模式下移除外框進度動畫，只保留乾淨靜態錶盤 */
+/* 即時時鐘模式下移除內層圓框與外框進度動畫，保留最純粹的通透錶盤 */
+.clock-core[data-mode="clock"] .dial-progress-bg,
 .clock-core[data-mode="clock"] .dial-progress-fg {
   display: none;
 }

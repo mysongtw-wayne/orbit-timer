@@ -149,6 +149,9 @@
             <!-- 動態繪製的白天／晚上每小時數字（不重複繪製內圈刻度，保持畫面整潔） -->
             <g id="ringLabelsGroup" class="ring-hour-labels" aria-hidden="true"></g>
 
+            <!-- 執行中任務的 1/4 透明扇形（從弧段連接至時鐘圓心） -->
+            <g id="ongoingSectorsGroup" class="ongoing-sectors" aria-hidden="true"></g>
+
             <!-- 動態繪製的白天／晚上工作時間弧段與跨日夜橋接線 -->
             <g id="crossBridgeGroup" class="cross-bridges"></g>
             <g id="dayArcsGroup" class="schedule-arcs"></g>
@@ -165,10 +168,7 @@
               </g>
             </g>
 
-            <!-- 中央淨空錶盤底盤（移除 1-12 數字維持極簡） -->
-            <circle class="inner-dial-bg" cx="270" cy="270" r="148"/>
-
-            <!-- 計時進度環（僅倒數／碼錶顯示） -->
+            <!-- 計時進度環（僅倒數／碼錶顯示，即時時鐘完全無內層圓框） -->
             <circle class="dial-progress-bg" cx="270" cy="270" r="144"/>
             <circle class="dial-progress-fg" id="dialProgressFg" cx="270" cy="270" r="144"/>
 

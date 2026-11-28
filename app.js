@@ -142,6 +142,7 @@ const dom = {
   sleepZoneGroup: /** @type {SVGGElement} */ (document.getElementById('sleepZoneGroup')),
   ringLabelsGroup: /** @type {SVGGElement} */ (document.getElementById('ringLabelsGroup')),
   dialProgressFg: /** @type {SVGCircleElement} */ (document.getElementById('dialProgressFg')),
+  ongoingSectorsGroup: /** @type {SVGGElement} */ (document.getElementById('ongoingSectorsGroup')),
   crossBridgeGroup: /** @type {SVGGElement} */ (document.getElementById('crossBridgeGroup')),
   dayArcsGroup: /** @type {SVGGElement} */ (document.getElementById('dayArcsGroup')),
   nightArcsGroup: /** @type {SVGGElement} */ (document.getElementById('nightArcsGroup')),
@@ -295,6 +296,26 @@ function describeArc(radius, startDeg, endDeg) {
   const largeArcFlag = safeSweep > 180 ? 1 : 0;
 
   return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+/**
+ * 建立連接至時鐘圓心的 SVG 扇形路徑
+ * @param {number} radius
+ * @param {number} startDeg
+ * @param {number} endDeg
+ * @returns {string}
+ */
+function describeSector(radius, startDeg, endDeg) {
+  let sweep = endDeg - startDeg;
+  if (sweep < 0) sweep += 360;
+  const safeSweep = Math.max(3, Math.min(358, sweep));
+  const actualEnd = startDeg + safeSweep;
+
+  const start = polarToCartesian(radius, startDeg);
+  const end = polarToCartesian(radius, actualEnd);
+  const largeArcFlag = safeSweep > 180 ? 1 : 0;
+
+  return `M ${DIAL_CENTER} ${DIAL_CENTER} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
 }
 
 /**
@@ -534,6 +555,7 @@ function renderScheduleRings() {
   dom.crossBridgeGroup.innerHTML = '';
   dom.dayArcsGroup.innerHTML = '';
   dom.nightArcsGroup.innerHTML = '';
+  renderOngoingSectors();
 
   const visibleTasks = state.hideDone
     ? state.tasks.filter((t) => !t.done)
@@ -1010,15 +1032,53 @@ function isTaskOngoing(task, now = new Date()) {
 }
 
 /**
- * 即時同步進行中任務的連線加粗狀態（時間一到自動變兩倍粗）
+ * 繪製「正在執行中（目前時間落在該時段內，或已選取於中央執行）」任務的 1/4 透明扇形
+ * @param {Date} [now=new Date()]
+ */
+function renderOngoingSectors(now = new Date()) {
+  if (!dom.ongoingSectorsGroup) return;
+  dom.ongoingSectorsGroup.innerHTML = '';
+
+  const activeTasks = state.tasks.filter(
+    (t) => !t.done && (isTaskOngoing(t, now) || t.id === state.activeTaskId)
+  );
+
+  for (const task of activeTasks) {
+    if (!task.startTime || !task.endTime) continue;
+    const segments = splitTaskIntoDayNightSegments(task.startTime, task.endTime);
+    for (const seg of segments) {
+      const startDeg = ((seg.startMin % 720) / 720) * 360;
+      const endDeg = ((seg.endMin % 720) / 720) * 360;
+      const radius = seg.ring === 'day' ? RING_DAY_RADIUS : RING_NIGHT_RADIUS;
+
+      const sector = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      sector.classList.add('ongoing-sector');
+      sector.setAttribute('d', describeSector(radius, startDeg, endDeg));
+      sector.setAttribute('fill', task.color);
+      dom.ongoingSectorsGroup.appendChild(sector);
+    }
+  }
+}
+
+/**
+ * 即時同步進行中任務的連線加粗狀態與 1/4 透明扇形（時間一到自動顯示）
  * @param {Date} now
  */
 function updateOngoingConnectors(now) {
+  let ongoingSignature = '';
   dom.connectorSvg.querySelectorAll('.connector-group').forEach((el) => {
     const id = /** @type {SVGGElement} */ (el).dataset.taskId;
     const task = state.tasks.find((t) => t.id === id);
-    el.classList.toggle('is-ongoing', Boolean(task && isTaskOngoing(task, now)));
+    const ongoing = Boolean(task && isTaskOngoing(task, now));
+    el.classList.toggle('is-ongoing', ongoing);
+    if (ongoing && id) ongoingSignature += `${id},`;
   });
+
+  const fullSig = `${ongoingSignature}|${state.activeTaskId || ''}`;
+  if (dom.ongoingSectorsGroup.dataset.sig !== fullSig) {
+    dom.ongoingSectorsGroup.dataset.sig = fullSig;
+    renderOngoingSectors(now);
+  }
 }
 
 /**
