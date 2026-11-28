@@ -881,6 +881,7 @@ function renderConnectors() {
     const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     group.classList.add('connector-group');
     group.dataset.taskId = task.id;
+    group.dataset.period = anchor.ring;
     group.style.color = task.color;
     if (task.done) group.classList.add('is-done');
     if (task.id === state.activeTaskId || task.id === state.hoveredTaskId) {
@@ -979,6 +980,7 @@ function updateNowMarker() {
   const nextPeriod = isDay ? 'day' : 'night';
   if (dom.clockCore.dataset.period !== nextPeriod) {
     dom.clockCore.dataset.period = nextPeriod;
+    dom.orbitStage.dataset.period = nextPeriod;
   }
 
   const radius = isDay ? RING_DAY_RADIUS : RING_NIGHT_RADIUS;
@@ -1527,6 +1529,8 @@ function renderTasks() {
     const li = document.createElement('li');
     li.className = 'task-card';
     li.dataset.taskId = task.id;
+    const taskPeriod = getTaskPeriod(task);
+    if (taskPeriod) li.dataset.period = taskPeriod;
     if (task.done) li.classList.add('is-done');
     if (task.id === state.activeTaskId) li.classList.add('is-active');
     li.style.setProperty('--task-color', task.color);

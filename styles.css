@@ -701,32 +701,63 @@ body {
 .clock-core[data-period="day"] .schedule-track--night,
 .clock-core[data-period="day"] .sleep-zone,
 .clock-core[data-period="day"] .ring-tick--night,
-.clock-core[data-period="day"] .ring-label--night,
+.clock-core[data-period="day"] .ring-label--night {
+  opacity: 0.2;
+}
+
 .clock-core[data-period="day"] #nightArcsGroup {
-  opacity: 0.22;
+  opacity: 0.14;
 }
 
 .clock-core[data-period="day"] #nightArcsGroup:hover {
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .clock-core[data-period="day"] .ring-legend__item--night {
-  opacity: 0.42;
+  opacity: 0.4;
 }
 
 .clock-core[data-period="night"] .schedule-track--day,
 .clock-core[data-period="night"] .ring-tick--day,
-.clock-core[data-period="night"] .ring-label--day,
+.clock-core[data-period="night"] .ring-label--day {
+  opacity: 0.2;
+}
+
 .clock-core[data-period="night"] #dayArcsGroup {
-  opacity: 0.22;
+  opacity: 0.14;
 }
 
 .clock-core[data-period="night"] #dayArcsGroup:hover {
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .clock-core[data-period="night"] .ring-legend__item--day {
-  opacity: 0.42;
+  opacity: 0.4;
+}
+
+/* 非當前日夜時段的任務卡片與直角連線：變透明隱約可見，懸停或選取時恢復清晰 */
+.orbit-stage[data-period="day"] .task-card[data-period="night"],
+.orbit-stage[data-period="night"] .task-card[data-period="day"] {
+  opacity: 0.26;
+}
+
+.orbit-stage[data-period="day"] .task-card[data-period="night"]:hover,
+.orbit-stage[data-period="day"] .task-card[data-period="night"].is-active,
+.orbit-stage[data-period="day"] .task-card[data-period="night"].is-highlighted,
+.orbit-stage[data-period="night"] .task-card[data-period="day"]:hover,
+.orbit-stage[data-period="night"] .task-card[data-period="day"].is-active,
+.orbit-stage[data-period="night"] .task-card[data-period="day"].is-highlighted {
+  opacity: 1;
+}
+
+.orbit-stage[data-period="day"] .connector-group[data-period="night"],
+.orbit-stage[data-period="night"] .connector-group[data-period="day"] {
+  opacity: 0.15;
+}
+
+.orbit-stage[data-period="day"] .connector-group[data-period="night"].is-highlighted,
+.orbit-stage[data-period="night"] .connector-group[data-period="day"].is-highlighted {
+  opacity: 1;
 }
 
 /* 跨白天與晚上交界的外圈↔內圈橋接連線 */
