@@ -135,13 +135,13 @@ const dom = {
   overdueCompleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('overdueCompleteBtn')),
   clockDial: /** @type {HTMLElement} */ (document.getElementById('clockDial')),
   dialTicks: /** @type {SVGGElement} */ (document.getElementById('dialTicks')),
-  dialNumbers: /** @type {SVGGElement} */ (document.getElementById('dialNumbers')),
   sleepZoneGroup: /** @type {SVGGElement} */ (document.getElementById('sleepZoneGroup')),
   ringLabelsGroup: /** @type {SVGGElement} */ (document.getElementById('ringLabelsGroup')),
   dialProgressFg: /** @type {SVGCircleElement} */ (document.getElementById('dialProgressFg')),
   crossBridgeGroup: /** @type {SVGGElement} */ (document.getElementById('crossBridgeGroup')),
   dayArcsGroup: /** @type {SVGGElement} */ (document.getElementById('dayArcsGroup')),
   nightArcsGroup: /** @type {SVGGElement} */ (document.getElementById('nightArcsGroup')),
+  nowRayLine: /** @type {SVGLineElement} */ (document.getElementById('nowRayLine')),
   nowMarkerTick: /** @type {SVGLineElement} */ (document.getElementById('nowMarkerTick')),
   nowBadge: /** @type {SVGGElement} */ (document.getElementById('nowBadge')),
   arcTooltip: /** @type {HTMLElement} */ (document.getElementById('arcTooltip')),
@@ -409,19 +409,6 @@ function buildDialTicks() {
   dom.dialTicks.appendChild(frag);
   dom.dialProgressFg.style.strokeDasharray = String(DIAL_CIRCUMFERENCE);
   dom.dialProgressFg.style.strokeDashoffset = '0';
-
-  // 中央時鐘阿拉伯數字 1 到 12（移除內部刻度後更舒展）
-  const dialNumsFrag = document.createDocumentFragment();
-  for (let h = 1; h <= 12; h += 1) {
-    const deg = (h % 12) * 30;
-    const pos = polarToCartesian(126, deg);
-    const numEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    numEl.setAttribute('x', pos.x.toFixed(2));
-    numEl.setAttribute('y', pos.y.toFixed(2));
-    numEl.textContent = String(h);
-    dialNumsFrag.appendChild(numEl);
-  }
-  dom.dialNumbers.appendChild(dialNumsFrag);
 
   // 外圈（白天 06–18）與內圈（晚上 18–06）的 12 小時數字
   const dayHours = ['12', '13', '14', '15', '16', '17', '06/18', '07', '08', '09', '10', '11'];
@@ -960,6 +947,14 @@ function updateNowMarker() {
   const radius = isDay ? RING_DAY_RADIUS : RING_NIGHT_RADIUS;
   const deg = ((totalMins % 720) / 720) * 360;
 
+  // 從時針針頭（半徑 84）延伸出一條虛線指向外圈或內圈的 NOW 位置
+  const rayStart = polarToCartesian(84, deg);
+  const rayEnd = polarToCartesian(radius - 12, deg);
+  dom.nowRayLine.setAttribute('x1', rayStart.x.toFixed(2));
+  dom.nowRayLine.setAttribute('y1', rayStart.y.toFixed(2));
+  dom.nowRayLine.setAttribute('x2', rayEnd.x.toFixed(2));
+  dom.nowRayLine.setAttribute('y2', rayEnd.y.toFixed(2));
+
   // 橫跨該環寬度的紅色精準時刻指針線
   const tickIn = polarToCartesian(radius - 9, deg);
   const tickOut = polarToCartesian(radius + 9, deg);
@@ -1354,7 +1349,7 @@ function updateClockDisplay() {
 
     dom.secondHand.style.transform = `rotate(${s * 6}deg)`;
     dom.minuteHand.style.transform = `rotate(${m * 6 + s * 0.1}deg)`;
-    dom.hourHand.style.transform = `rotate(${(h % 12) * 30 + m * 0.5}deg)`;
+    dom.hourHand.style.transform = `rotate(${(h % 12) * 30 + m * 0.5 + (s / 60) * 0.5}deg)`;
     setDialProgress(s / 60);
     document.title = 'Orbit Timer · 軌道計時器';
   } else if (state.mode === 'timer') {

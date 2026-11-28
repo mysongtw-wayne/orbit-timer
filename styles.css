@@ -26,9 +26,9 @@
   --danger: light-dark(#e11d48, #fb7185);
   --success: light-dark(#10b981, #34d399);
 
-  /* 日夜雙環底軌色 */
-  --day-track: light-dark(rgba(245, 158, 11, 0.16), rgba(251, 191, 36, 0.14));
-  --day-accent: light-dark(#d97706, #fbbf24);
+  /* 日夜雙環底軌色（外圈白天：淺藍色；內圈晚上：靛紫色） */
+  --day-track: light-dark(rgba(56, 189, 248, 0.22), rgba(125, 211, 252, 0.18));
+  --day-accent: light-dark(#0284c7, #7dd3fc);
   --night-track: light-dark(rgba(99, 102, 241, 0.15), rgba(129, 140, 248, 0.16));
   --night-accent: light-dark(#4f46e5, #818cf8);
 
@@ -853,7 +853,20 @@ body {
   opacity: 0.35;
 }
 
-/* 目前時間顯眼 NOW 徽章圖示 */
+/* 目前時間顯眼 NOW 徽章圖示與時針延伸虛線 */
+.now-marker__ray {
+  stroke: light-dark(rgba(244, 63, 94, 0.7), rgba(255, 255, 255, 0.72));
+  stroke-width: 2;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.clock-core[data-mode="clock"] .now-marker__ray {
+  opacity: 0.9;
+}
+
 .now-marker__tick {
   stroke: #f43f5e;
   stroke-width: 2.6;

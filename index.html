@@ -163,8 +163,9 @@
             <g id="dayArcsGroup" class="schedule-arcs"></g>
             <g id="nightArcsGroup" class="schedule-arcs"></g>
 
-            <!-- 目前時刻顯眼的 NOW 徽章圖示 -->
+            <!-- 目前時刻顯眼的 NOW 徽章圖示（含從時針針頭延伸指向 NOW 的虛線） -->
             <g id="nowMarkerGroup" class="now-marker" aria-hidden="true">
+              <line id="nowRayLine" class="now-marker__ray" x1="270" y1="186" x2="270" y2="70"/>
               <line id="nowMarkerTick" class="now-marker__tick" x1="270" y1="58" x2="270" y2="74"/>
               <g id="nowBadge" class="now-marker__badge" transform="translate(270, 58)">
                 <rect class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
@@ -173,9 +174,8 @@
               </g>
             </g>
 
-            <!-- 中央淨空錶盤底盤與 1-12 阿拉伯數字 -->
+            <!-- 中央淨空錶盤底盤（移除 1-12 數字維持極簡） -->
             <circle class="inner-dial-bg" cx="270" cy="270" r="148"/>
-            <g id="dialNumbers" class="dial-numbers" aria-hidden="true"></g>
 
             <!-- 計時進度環（僅倒數／碼錶顯示） -->
             <circle class="dial-progress-bg" cx="270" cy="270" r="144"/>
