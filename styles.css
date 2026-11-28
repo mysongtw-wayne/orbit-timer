@@ -464,20 +464,20 @@ body {
   box-shadow: 0 0 8px color-mix(in srgb, var(--night-accent) 55%, transparent);
 }
 
-/* 圖形正上方：距離下一個任務開始倒數膠囊 */
+/* 圖形正上方：距離下一個任務開始倒數膠囊（放大 120%） */
 .next-task-banner {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: min(440px, 94vw);
-  padding: 5px 14px;
+  gap: 10px;
+  max-width: min(520px, 94vw);
+  padding: 7px 18px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   border: 1px solid var(--border-strong);
   color: var(--text-secondary);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(12px);
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   font-weight: 500;
 }
 
@@ -486,8 +486,8 @@ body {
 }
 
 .next-task-banner__dot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
 }
