@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('orbit-color-scheme') ?? 'light dark';
+    } catch {}
+  </script>
+  <meta name="description" content="極簡現代質感的跨裝置網頁計時器，中央為多合一錶盤與日夜雙環時間分佈，支援 Google 日曆雙向同步。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Orbit Timer · 軌道計時器</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb--one"></div>
+    <div class="ambient-orb ambient-orb--two"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__dot" aria-hidden="true"></span>
+      <span class="brand__name">Orbit Timer</span>
+    </div>
+
+    <nav class="mode-switcher" role="tablist" aria-label="計時模式切換">
+      <button type="button" class="mode-switcher__btn" role="tab" data-mode="clock" aria-selected="false">
+        即時時鐘
+      </button>
+      <button type="button" class="mode-switcher__btn is-active" role="tab" data-mode="timer" aria-selected="true">
+        倒數計時
+      </button>
+      <button type="button" class="mode-switcher__btn" role="tab" data-mode="stopwatch" aria-selected="false">
+        正向碼錶
+      </button>
+    </nav>
+
+    <div class="topbar__actions">
+      <button type="button" class="gcal-pill" id="gcalStatusBtn" aria-label="Google 日曆同步設定">
+        <span class="gcal-pill__dot" id="gcalStatusDot" aria-hidden="true"></span>
+        <span class="gcal-pill__label" id="gcalStatusLabel">Google 日曆</span>
+      </button>
+
+      <button type="button" class="icon-btn" id="soundToggleBtn" aria-pressed="true" title="切換提示音效">
+        <svg class="icon icon--sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span class="sr-only">切換提示音效</span>
+      </button>
+
+      <button type="button" class="icon-btn" id="themeToggleBtn" title="切換深色／淺色模式">
+        <span class="theme-icon theme-icon--to-dark">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span class="sr-only">切換至深色模式</span>
+        </span>
+        <span class="theme-icon theme-icon--to-light">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <span class="sr-only">切換至淺色模式</span>
+        </span>
+      </button>
+
+      <button type="button" class="primary-pill" id="openAddTaskBtn" aria-label="新增待辦事項">
+        <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>新增待辦</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="orbit-stage" id="orbitStage" aria-label="中央時鐘、日夜雙環與外圍待辦軌道">
+      <!-- 桌面／iPad 寬螢幕外圍虛線軌道環 -->
+      <div class="orbit-track-ring" aria-hidden="true"></div>
+      <div class="orbit-track-ring orbit-track-ring--outer" aria-hidden="true"></div>
+
+      <!-- 雙環弧段與外圍待辦卡片之間的彩色連線層 -->
+      <svg class="connector-svg" id="connectorSvg" aria-hidden="true"></svg>
+
+      <!-- 中央時鐘與日夜雙環核心 -->
+      <div class="clock-core" id="clockCore">
+        <!-- 日夜雙環圖例 -->
+        <div class="ring-legend" aria-label="雙環時間圖例">
+          <span class="ring-legend__item ring-legend__item--day">
+            <span class="ring-legend__swatch" aria-hidden="true"></span>
+            外圈 · 白天 06–18
+          </span>
+          <span class="ring-legend__item ring-legend__item--night">
+            <span class="ring-legend__swatch" aria-hidden="true"></span>
+            內圈 · 晚上 18–06
+          </span>
+        </div>
+
+        <!-- 逾時未回報進度提醒（顯示於圖形正上方） -->
+        <div class="overdue-banner" id="overdueBanner" role="status" aria-live="polite" hidden>
+          <span class="overdue-banner__dot" aria-hidden="true"></span>
+          <span class="overdue-banner__text" id="overdueBannerText"></span>
+          <button type="button" class="overdue-banner__btn" id="overdueCompleteBtn">標記完成</button>
+        </div>
+
+        <div class="clock-dial" id="clockDial">
+          <svg class="dial-svg" viewBox="0 0 540 540" aria-label="日夜雙環工作時間分佈與中央時鐘">
+            <defs>
+              <linearGradient id="progressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--accent-start)"/>
+                <stop offset="100%" stop-color="var(--accent-end)"/>
+              </linearGradient>
+              <filter id="nowGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#f43f5e" flood-opacity="0.75"/>
+              </filter>
+            </defs>
+
+            <!-- 1. 外圈底軌：白天 (06:00 - 18:00) -->
+            <circle class="schedule-track schedule-track--day" cx="270" cy="270" r="224"/>
+            <!-- 2. 內圈底軌：晚上 (18:00 - 06:00) -->
+            <circle class="schedule-track schedule-track--night" cx="270" cy="270" r="176"/>
+
+            <!-- 內圈睡眠時段（晚上 23:00 - 早上 06:00） -->
+            <g id="sleepZoneGroup" class="sleep-zone" aria-label="睡眠時段 23:00 至 06:00"></g>
+
+            <!-- 動態繪製的白天／晚上每小時刻度與數字 -->
+            <g id="ringTicksGroup" class="ring-ticks" aria-hidden="true"></g>
+            <g id="ringLabelsGroup" class="ring-hour-labels" aria-hidden="true"></g>
+
+            <!-- 動態繪製的白天／晚上工作時間弧段與跨日夜橋接線 -->
+            <g id="crossBridgeGroup" class="cross-bridges"></g>
+            <g id="dayArcsGroup" class="schedule-arcs"></g>
+            <g id="nightArcsGroup" class="schedule-arcs"></g>
+
+            <!-- 目前時刻顯眼的 NOW 徽章圖示 -->
+            <g id="nowMarkerGroup" class="now-marker" aria-hidden="true">
+              <line id="nowMarkerTick" class="now-marker__tick" x1="270" y1="46" x2="270" y2="62"/>
+              <g id="nowBadge" class="now-marker__badge" transform="translate(270, 46)">
+                <rect class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
+                <rect class="now-marker__pill" x="-20" y="-10" width="40" height="20" rx="10" filter="url(#nowGlow)"/>
+                <text class="now-marker__text" x="0" y="3.8" text-anchor="middle">NOW</text>
+              </g>
+            </g>
+
+            <!-- 中央錶盤底盤 -->
+            <circle class="inner-dial-bg" cx="270" cy="270" r="158"/>
+
+            <!-- 60 格錶盤刻度線 -->
+            <g id="dialTicks" class="dial-ticks"></g>
+
+            <!-- 計時進度環（僅倒數／碼錶顯示） -->
+            <circle class="dial-progress-bg" cx="270" cy="270" r="153"/>
+            <circle class="dial-progress-fg" id="dialProgressFg" cx="270" cy="270" r="153"/>
+
+            <!-- 類比指針（即時時鐘模式顯示） -->
+            <g class="analog-hands" id="analogHands">
+              <line class="hand hand--hour" id="hourHand" x1="270" y1="270" x2="270" y2="190"/>
+              <line class="hand hand--minute" id="minuteHand" x1="270" y1="270" x2="270" y2="152"/>
+              <line class="hand hand--second" id="secondHand" x1="270" y1="294" x2="270" y2="144"/>
+              <circle class="hand-cap" cx="270" cy="270" r="6"/>
+            </g>
+          </svg>
+
+          <!-- 滑鼠移到弧段時的浮動標籤 -->
+          <div class="arc-tooltip" id="arcTooltip" hidden></div>
+
+          <div class="dial-content">
+            <div class="dial-meta" id="dialMeta">倒數計時</div>
+            <div class="dial-time" id="dialTime" aria-live="off">25:00</div>
+            <div class="dial-sub" id="dialSub">點擊環上時段或外圍待辦</div>
+
+            <!-- 目前進行中的待辦膠囊 -->
+            <button type="button" class="active-task-chip" id="activeTaskChip" hidden>
+              <span class="active-task-chip__dot" id="activeTaskDot"></span>
+              <span class="active-task-chip__text" id="activeTaskText"></span>
+              <span class="active-task-chip__clear" title="取消指派" aria-label="取消指派">×</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 計時器控制列 -->
+        <div class="clock-controls" id="clockControls">
+          <div class="preset-row" id="timerPresets" aria-label="快捷倒數時間">
+            <button type="button" class="preset-btn" data-minutes="5">5 分</button>
+            <button type="button" class="preset-btn" data-minutes="15">15 分</button>
+            <button type="button" class="preset-btn is-selected" data-minutes="25">25 分</button>
+            <button type="button" class="preset-btn" data-minutes="45">45 分</button>
+            <button type="button" class="preset-btn" id="customTimeBtn">自訂</button>
+          </div>
+
+          <div class="action-row" id="actionRow">
+            <button type="button" class="ctrl-btn ctrl-btn--secondary" id="resetBtn">重設</button>
+            <button type="button" class="ctrl-btn ctrl-btn--primary" id="startPauseBtn">開始</button>
+            <button type="button" class="ctrl-btn ctrl-btn--secondary" id="lapBtn" hidden>計次</button>
+          </div>
+
+          <ol class="laps-list" id="lapsList" hidden aria-label="碼錶計次紀錄"></ol>
+        </div>
+      </div>
+
+      <!-- 外圍待辦事項標題與工具 -->
+      <div class="orbit-tasks-header">
+        <div class="orbit-tasks-header__title">
+          <h2>今日待辦與行程</h2>
+          <span class="task-counter" id="taskCounter">0 / 0</span>
+        </div>
+        <div class="orbit-tasks-header__tools">
+          <button type="button" class="text-btn" id="quickSyncBtn" hidden>立即同步</button>
+          <button type="button" class="text-btn" id="toggleDoneFilterBtn">隱藏已完成</button>
+          <button type="button" class="text-btn" id="clearDoneBtn">清除已完成</button>
+        </div>
+      </div>
+
+      <ul class="orbit-tasks" id="orbitTasks" aria-label="待辦事項軌道清單"></ul>
+    </section>
+  </main>
+
+  <!-- 新增／編輯待辦事項 Dialog -->
+  <dialog id="taskDialog" class="modal" closedby="any" aria-labelledby="taskDialogTitle">
+    <form method="dialog" class="modal__form" id="taskForm">
+      <div class="modal__header">
+        <h2 id="taskDialogTitle">新增待辦事項</h2>
+        <button type="button" class="icon-btn icon-btn--ghost" id="closeTaskDialogBtn" aria-label="關閉視窗">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <input type="hidden" id="taskIdInput">
+
+      <div class="field">
+        <label for="taskTitleInput">事項名稱</label>
+        <input type="text" id="taskTitleInput" maxlength="50" placeholder="例如：整理會議紀錄、傍晚運動" required>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="taskStartInput">開始時間</label>
+          <input type="time" id="taskStartInput" required>
+        </div>
+        <div class="field">
+          <label for="taskEndInput">結束時間</label>
+          <input type="time" id="taskEndInput" required>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="taskMinutesInput">預計時長（分鐘）</label>
+          <input type="number" id="taskMinutesInput" min="1" max="720" value="25" required>
+        </div>
+
+        <div class="field">
+          <label>標記顏色</label>
+          <div class="color-picker" id="colorPicker" role="radiogroup" aria-label="待辦標記顏色">
+            <label class="color-dot" style="--swatch: #38bdf8">
+              <input type="radio" name="taskColor" value="#38bdf8" checked>
+              <span class="sr-only">天藍</span>
+            </label>
+            <label class="color-dot" style="--swatch: #818cf8">
+              <input type="radio" name="taskColor" value="#818cf8">
+              <span class="sr-only">靛紫</span>
+            </label>
+            <label class="color-dot" style="--swatch: #34d399">
+              <input type="radio" name="taskColor" value="#34d399">
+              <span class="sr-only">薄荷綠</span>
+            </label>
+            <label class="color-dot" style="--swatch: #fbbf24">
+              <input type="radio" name="taskColor" value="#fbbf24">
+              <span class="sr-only">琥珀黃</span>
+            </label>
+            <label class="color-dot" style="--swatch: #fb7185">
+              <input type="radio" name="taskColor" value="#fb7185">
+              <span class="sr-only">珊瑚粉</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <p class="form-hint" id="taskSyncHint">
+        所有待辦皆與你的 Google 日曆即時雙向同步，並依白天（06–18 外圈）與晚上（18–06 內圈）自動連線顯示。
+      </p>
+
+      <div class="modal__footer">
+        <button type="button" class="ctrl-btn ctrl-btn--danger" id="deleteTaskBtn" hidden>刪除</button>
+        <div class="modal__footer-right">
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" id="cancelTaskDialogBtn">取消</button>
+          <button type="submit" class="ctrl-btn ctrl-btn--primary" id="saveTaskBtn">儲存</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 自訂倒數時間 Dialog -->
+  <dialog id="customTimeDialog" class="modal modal--sm" closedby="any" aria-labelledby="customTimeTitle">
+    <form method="dialog" class="modal__form" id="customTimeForm">
+      <div class="modal__header">
+        <h2 id="customTimeTitle">自訂倒數時間</h2>
+        <button type="button" class="icon-btn icon-btn--ghost" id="closeCustomTimeBtn" aria-label="關閉視窗">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="customMinutesInput">分鐘</label>
+          <input type="number" id="customMinutesInput" min="0" max="180" value="25" required>
+        </div>
+        <div class="field">
+          <label for="customSecondsInput">秒數</label>
+          <input type="number" id="customSecondsInput" min="0" max="59" value="0" required>
+        </div>
+      </div>
+
+      <div class="modal__footer">
+        <div class="modal__footer-right">
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" id="cancelCustomTimeBtn">取消</button>
+          <button type="submit" class="ctrl-btn ctrl-btn--primary">套用</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Google 日曆雙向同步設定 Dialog -->
+  <dialog id="gcalDialog" class="modal modal--lg" closedby="any" aria-labelledby="gcalDialogTitle">
+    <div class="modal__form">
+      <div class="modal__header">
+        <h2 id="gcalDialogTitle">Google 日曆雙向同步</h2>
+        <button type="button" class="icon-btn icon-btn--ghost" id="closeGcalDialogBtn" aria-label="關閉視窗">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="gcal-status-box" id="gcalStatusBox">
+        <span class="gcal-status-box__badge" id="gcalBadgeText">尚未連結</span>
+        <span class="gcal-status-box__detail" id="gcalStatusDetail">未連結前可完全使用本機雙環排程。</span>
+      </div>
+
+      <div class="field">
+        <label for="gcalClientIdInput">Google OAuth 2.0 Client ID（僅存於你的瀏覽器本機）</label>
+        <input type="text" id="gcalClientIdInput" placeholder="例如：1234567890-xxxx.apps.googleusercontent.com" autocomplete="off">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="gcalDateInput">同步日期</label>
+          <input type="date" id="gcalDateInput">
+        </div>
+      </div>
+
+      <details class="setup-guide">
+        <summary>如何免費取得 Google OAuth Client ID？（4 步驟教學）</summary>
+        <ol>
+          <li>前往 <a href="https://console.cloud.google.com/apis/dashboard" target="_blank" rel="noopener noreferrer">Google Cloud Console</a> 建立或選取一個專案，啟用 <strong>Google Calendar API</strong>。</li>
+          <li>在「OAuth 同意畫面」選擇「外部」，並於測試使用者加入你自己的 Gmail。</li>
+          <li>在「憑證 → 建立憑證 → OAuth 用戶端 ID」選擇 <strong>網頁應用程式</strong>，並將以下網址加入「已授權的 JavaScript 來源」：
+            <div class="origin-copy-row">
+              <code id="currentOriginCode">http://127.0.0.1:8765</code>
+              <button type="button" class="text-btn" id="copyOriginBtn">複製</button>
+            </div>
+          </li>
+          <li>將產生的 Client ID 貼到上方欄位，按下「連結 Google 帳號」即可完成雙向同步！</li>
+        </ol>
+      </details>
+
+      <div class="modal__footer">
+        <button type="button" class="ctrl-btn ctrl-btn--danger" id="gcalDisconnectBtn" hidden>中斷連結</button>
+        <div class="modal__footer-right">
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" id="gcalSyncNowBtn" hidden>立即同步</button>
+          <button type="button" class="ctrl-btn ctrl-btn--primary" id="gcalConnectBtn">連結 Google 帳號</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 輕量提示 Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./gcal.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

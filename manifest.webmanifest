@@ -1,0 +1,17 @@
+{
+  "name": "Orbit Timer · 軌道專注計時器",
+  "short_name": "Orbit Timer",
+  "description": "極簡現代質感的跨裝置計時器，結合中央多合一錶盤與外圍待辦事項軌道。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
