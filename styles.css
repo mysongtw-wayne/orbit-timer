@@ -464,6 +464,49 @@ body {
   box-shadow: 0 0 8px color-mix(in srgb, var(--night-accent) 55%, transparent);
 }
 
+/* 圖形正上方：距離下一個任務開始倒數膠囊 */
+.next-task-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, 94vw);
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.next-task-banner[hidden] {
+  display: none;
+}
+
+.next-task-banner__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.next-task-banner__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-task-banner__time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* 圖形正上方：逾時未回報進度提醒橫幅 */
 .overdue-banner {
   display: inline-flex;
@@ -527,6 +570,7 @@ body {
   position: relative;
   width: min(370px, 90vw, 48dvh);
   aspect-ratio: 1;
+  container-type: inline-size;
   border-radius: 50%;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -969,16 +1013,16 @@ body {
   min-height: 1.2em;
 }
 
-/* 即時時鐘模式：數位時間在上方、日期與星期幾在下方，精準避開 1-12 阿拉伯數字 */
+/* 即時時鐘模式：數位時間與日期向中央收攏，依時鐘直徑自動等比縮放，與 1-12 數字保持充裕留白 */
 .clock-core[data-mode="clock"] .dial-content {
   z-index: 4;
   align-self: center;
-  height: 29%;
-  justify-content: space-between;
+  height: auto;
+  justify-content: center;
   margin-top: 0;
   padding: 0 4px;
-  max-width: 38%;
-  gap: 0;
+  max-width: 36%;
+  gap: 8cqi;
   opacity: 0.62;
 }
 
@@ -987,12 +1031,12 @@ body {
 }
 
 .clock-core[data-mode="clock"] .dial-time {
-  font-size: clamp(1.06rem, 3.1vw, 1.32rem);
+  font-size: clamp(0.92rem, 4.4cqi, 1.32rem);
 }
 
 .clock-core[data-mode="clock"] .dial-sub {
   margin-top: 0;
-  font-size: clamp(0.84rem, 2.45vw, 1.12rem);
+  font-size: clamp(0.8rem, 3.6cqi, 1.1rem);
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: 0.01em;

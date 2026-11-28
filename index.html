@@ -117,6 +117,13 @@
           </span>
         </div>
 
+        <!-- 距下一個任務開始倒數（顯示於圖形正上方，不擋住鐘面文字） -->
+        <div class="next-task-banner" id="nextTaskBanner" role="status" aria-live="off" hidden>
+          <span class="next-task-banner__dot" id="nextTaskDot" aria-hidden="true"></span>
+          <span class="next-task-banner__label" id="nextTaskLabel"></span>
+          <strong class="next-task-banner__time" id="nextTaskCountdown"></strong>
+        </div>
+
         <!-- 逾時未回報進度提醒（顯示於圖形正上方） -->
         <div class="overdue-banner" id="overdueBanner" role="status" aria-live="polite" hidden>
           <span class="overdue-banner__dot" aria-hidden="true"></span>
@@ -153,14 +160,13 @@
             <g id="dayArcsGroup" class="schedule-arcs"></g>
             <g id="nightArcsGroup" class="schedule-arcs"></g>
 
-            <!-- 目前時刻顯眼的 NOW 徽章圖示（含距離下一個任務倒數） -->
+            <!-- 目前時刻顯眼的 NOW 徽章圖示 -->
             <g id="nowMarkerGroup" class="now-marker" aria-hidden="true">
               <line id="nowMarkerTick" class="now-marker__tick" x1="270" y1="46" x2="270" y2="62"/>
               <g id="nowBadge" class="now-marker__badge" transform="translate(270, 46)">
-                <rect id="nowBadgePulse" class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
-                <rect id="nowBadgePill" class="now-marker__pill" x="-20" y="-10" width="40" height="20" rx="10" filter="url(#nowGlow)"/>
-                <text id="nowBadgeTitle" class="now-marker__text" x="0" y="3.8" text-anchor="middle">NOW</text>
-                <text id="nowBadgeCountdown" class="now-marker__countdown" x="0" y="10" text-anchor="middle" hidden></text>
+                <rect class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
+                <rect class="now-marker__pill" x="-20" y="-10" width="40" height="20" rx="10" filter="url(#nowGlow)"/>
+                <text class="now-marker__text" x="0" y="3.8" text-anchor="middle">NOW</text>
               </g>
             </g>
 

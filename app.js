@@ -126,6 +126,10 @@ const dom = {
   orbitStage: /** @type {HTMLElement} */ (document.getElementById('orbitStage')),
   connectorSvg: /** @type {SVGSVGElement} */ (document.getElementById('connectorSvg')),
   clockCore: /** @type {HTMLElement} */ (document.getElementById('clockCore')),
+  nextTaskBanner: /** @type {HTMLElement} */ (document.getElementById('nextTaskBanner')),
+  nextTaskDot: /** @type {HTMLElement} */ (document.getElementById('nextTaskDot')),
+  nextTaskLabel: /** @type {HTMLElement} */ (document.getElementById('nextTaskLabel')),
+  nextTaskCountdown: /** @type {HTMLElement} */ (document.getElementById('nextTaskCountdown')),
   overdueBanner: /** @type {HTMLElement} */ (document.getElementById('overdueBanner')),
   overdueBannerText: /** @type {HTMLElement} */ (document.getElementById('overdueBannerText')),
   overdueCompleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('overdueCompleteBtn')),
@@ -141,10 +145,6 @@ const dom = {
   nightArcsGroup: /** @type {SVGGElement} */ (document.getElementById('nightArcsGroup')),
   nowMarkerTick: /** @type {SVGLineElement} */ (document.getElementById('nowMarkerTick')),
   nowBadge: /** @type {SVGGElement} */ (document.getElementById('nowBadge')),
-  nowBadgePulse: /** @type {SVGRectElement} */ (document.getElementById('nowBadgePulse')),
-  nowBadgePill: /** @type {SVGRectElement} */ (document.getElementById('nowBadgePill')),
-  nowBadgeTitle: /** @type {SVGTextElement} */ (document.getElementById('nowBadgeTitle')),
-  nowBadgeCountdown: /** @type {SVGTextElement} */ (document.getElementById('nowBadgeCountdown')),
   arcTooltip: /** @type {HTMLElement} */ (document.getElementById('arcTooltip')),
 
   hourHand: /** @type {SVGLineElement} */ (document.getElementById('hourHand')),
@@ -912,16 +912,16 @@ function renderConnectors() {
 }
 
 /**
- * 計算距離今天下一個尚未開始（且未完成）的任務還有幾秒
+ * 取得今天下一個尚未開始（且未完成）的任務及其倒數秒數
  * @param {Date} now
- * @returns {number | null}
+ * @returns {{ task: OrbitTask, diffSec: number } | null}
  */
-function getSecondsUntilNextTask(now) {
+function getNextUpcomingTask(now) {
   if (state.selectedDate !== getTodayDateStr()) return null;
   const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
-  /** @type {number | null} */
-  let minDiffSec = null;
+  /** @type {{ task: OrbitTask, diffSec: number } | null} */
+  let best = null;
   for (const task of state.tasks) {
     if (task.done) continue;
     const startMin = parseTimeToMinutes(task.startTime);
@@ -929,16 +929,46 @@ function getSecondsUntilNextTask(now) {
     const startSec = startMin * 60;
     if (startSec > nowSec) {
       const diff = startSec - nowSec;
-      if (minDiffSec === null || diff < minDiffSec) {
-        minDiffSec = diff;
+      if (!best || diff < best.diffSec) {
+        best = { task, diffSec: diff };
       }
     }
   }
-  return minDiffSec;
+  return best;
 }
 
 /**
- * 更新現在時刻在日夜雙環上的顯眼 NOW 徽章位置（含距離下個任務倒數）與日夜明暗聚焦
+ * 更新圖形正上方的「距離下一個任務開始倒數」膠囊
+ * @param {Date} now
+ */
+function renderNextTaskBanner(now) {
+  const next = getNextUpcomingTask(now);
+  if (!next) {
+    if (!dom.nextTaskBanner.hidden) {
+      dom.nextTaskBanner.hidden = true;
+      window.requestAnimationFrame(renderConnectors);
+    }
+    return;
+  }
+
+  const hh = Math.floor(next.diffSec / 3600);
+  const mm = Math.floor((next.diffSec % 3600) / 60);
+  const ss = next.diffSec % 60;
+  const countdownText = `${String(hh).padStart(2, '0')} 時 ${String(mm).padStart(2, '0')} 分 ${String(ss).padStart(2, '0')} 秒`;
+
+  dom.nextTaskDot.style.backgroundColor = next.task.color;
+  dom.nextTaskLabel.textContent = `距「${next.task.title}」開始`;
+  dom.nextTaskCountdown.textContent = countdownText;
+
+  const wasHidden = dom.nextTaskBanner.hidden;
+  dom.nextTaskBanner.hidden = false;
+  if (wasHidden) {
+    window.requestAnimationFrame(renderConnectors);
+  }
+}
+
+/**
+ * 更新現在時刻在日夜雙環上的精巧 NOW 紅標位置，並同步更新日夜明暗聚焦與上方下個任務倒數
  */
 function updateNowMarker() {
   const now = new Date();
@@ -962,50 +992,12 @@ function updateNowMarker() {
   dom.nowMarkerTick.setAttribute('x2', tickOut.x.toFixed(2));
   dom.nowMarkerTick.setAttribute('y2', tickOut.y.toFixed(2));
 
-  // NOW 徽章：若有下一個任務，顯示「NOW」＋「XX時XX分XX秒」倒數
-  const nextDiffSec = getSecondsUntilNextTask(now);
-  if (nextDiffSec !== null) {
-    const hh = Math.floor(nextDiffSec / 3600);
-    const mm = Math.floor((nextDiffSec % 3600) / 60);
-    const ss = nextDiffSec % 60;
-    const countdownText = `${String(hh).padStart(2, '0')}時${String(mm).padStart(2, '0')}分${String(ss).padStart(2, '0')}秒`;
-
-    dom.nowBadgePulse.setAttribute('x', '-45');
-    dom.nowBadgePulse.setAttribute('y', '-15');
-    dom.nowBadgePulse.setAttribute('width', '90');
-    dom.nowBadgePulse.setAttribute('height', '30');
-    dom.nowBadgePulse.setAttribute('rx', '12');
-
-    dom.nowBadgePill.setAttribute('x', '-44');
-    dom.nowBadgePill.setAttribute('y', '-14');
-    dom.nowBadgePill.setAttribute('width', '88');
-    dom.nowBadgePill.setAttribute('height', '28');
-    dom.nowBadgePill.setAttribute('rx', '11');
-
-    dom.nowBadgeTitle.setAttribute('y', '-2.5');
-    dom.nowBadgeCountdown.textContent = countdownText;
-    dom.nowBadgeCountdown.setAttribute('y', '9.5');
-    dom.nowBadgeCountdown.hidden = false;
-  } else {
-    dom.nowBadgePulse.setAttribute('x', '-21');
-    dom.nowBadgePulse.setAttribute('y', '-11');
-    dom.nowBadgePulse.setAttribute('width', '42');
-    dom.nowBadgePulse.setAttribute('height', '22');
-    dom.nowBadgePulse.setAttribute('rx', '11');
-
-    dom.nowBadgePill.setAttribute('x', '-20');
-    dom.nowBadgePill.setAttribute('y', '-10');
-    dom.nowBadgePill.setAttribute('width', '40');
-    dom.nowBadgePill.setAttribute('height', '20');
-    dom.nowBadgePill.setAttribute('rx', '10');
-
-    dom.nowBadgeTitle.setAttribute('y', '3.8');
-    dom.nowBadgeCountdown.hidden = true;
-  }
-
-  // NOW 圓角膠囊徽章保持水平正向可讀
+  // NOW 精巧紅色膠囊維持單行正向可讀，不遮擋環上文字
   const badgePos = polarToCartesian(radius, deg);
   dom.nowBadge.setAttribute('transform', `translate(${badgePos.x.toFixed(2)}, ${badgePos.y.toFixed(2)})`);
+
+  // 更新上方「距下一個任務開始」倒數膠囊
+  renderNextTaskBanner(now);
 }
 
 /**
