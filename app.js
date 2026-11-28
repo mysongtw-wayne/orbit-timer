@@ -1074,6 +1074,13 @@ function updateOngoingConnectors(now) {
     if (ongoing && id) ongoingSignature += `${id},`;
   });
 
+  // 同步更新外圍任務卡片的進行中狀態（外框兩倍粗＋25% 白色底色）
+  dom.orbitTasks.querySelectorAll('.task-card').forEach((el) => {
+    const id = /** @type {HTMLElement} */ (el).dataset.taskId;
+    const task = state.tasks.find((t) => t.id === id);
+    el.classList.toggle('is-ongoing', Boolean(task && isTaskOngoing(task, now)));
+  });
+
   const fullSig = `${ongoingSignature}|${state.activeTaskId || ''}`;
   if (dom.ongoingSectorsGroup.dataset.sig !== fullSig) {
     dom.ongoingSectorsGroup.dataset.sig = fullSig;
@@ -1614,6 +1621,7 @@ function renderTasks() {
     const taskPeriod = getTaskPeriod(task);
     if (taskPeriod) li.dataset.period = taskPeriod;
     if (task.done) li.classList.add('is-done');
+    if (isTaskOngoing(task)) li.classList.add('is-ongoing');
     if (task.id === state.activeTaskId) li.classList.add('is-active');
     li.style.setProperty('--task-color', task.color);
 
