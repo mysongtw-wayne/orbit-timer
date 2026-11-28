@@ -847,6 +847,7 @@ function renderConnectors() {
     group.dataset.period = anchor.ring;
     group.style.color = task.color;
     if (task.done) group.classList.add('is-done');
+    if (isTaskOngoing(task)) group.classList.add('is-ongoing');
     if (task.id === state.activeTaskId || task.id === state.hoveredTaskId) {
       group.classList.add('is-highlighted');
     }
@@ -971,8 +972,42 @@ function updateNowMarker() {
   const badgePos = polarToCartesian(radius, deg);
   dom.nowBadge.setAttribute('transform', `translate(${badgePos.x.toFixed(2)}, ${badgePos.y.toFixed(2)})`);
 
-  // 更新上方「距下一個任務開始」倒數膠囊
+  // 更新上方「距下一個任務開始」倒數膠囊與進行中任務連線加粗
   renderNextTaskBanner(now);
+  updateOngoingConnectors(now);
+}
+
+/**
+ * 判斷現在時間是否正好處於該任務的進行時段內
+ * @param {OrbitTask} task
+ * @param {Date} [now=new Date()]
+ * @returns {boolean}
+ */
+function isTaskOngoing(task, now = new Date()) {
+  if (task.done) return false;
+  if (state.selectedDate !== getTodayDateStr()) return false;
+  const startMin = parseTimeToMinutes(task.startTime);
+  const endMin = parseTimeToMinutes(task.endTime);
+  if (startMin === null || endMin === null || startMin === endMin) return false;
+
+  const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  const startSec = startMin * 60;
+  const endSec = endMin * 60;
+  return endSec > startSec
+    ? nowSec >= startSec && nowSec < endSec
+    : nowSec >= startSec || nowSec < endSec;
+}
+
+/**
+ * 即時同步進行中任務的連線加粗狀態（時間一到自動變兩倍粗）
+ * @param {Date} now
+ */
+function updateOngoingConnectors(now) {
+  dom.connectorSvg.querySelectorAll('.connector-group').forEach((el) => {
+    const id = /** @type {SVGGElement} */ (el).dataset.taskId;
+    const task = state.tasks.find((t) => t.id === id);
+    el.classList.toggle('is-ongoing', Boolean(task && isTaskOngoing(task, now)));
+  });
 }
 
 /**

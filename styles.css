@@ -403,6 +403,17 @@ body {
   filter: drop-shadow(0 0 6px currentColor);
 }
 
+/* 當現在時間正好處於該任務時段內時，連線加粗為原來的兩倍（1.8 -> 3.6） */
+.connector-group.is-ongoing .connector-path {
+  opacity: 0.96;
+  stroke-width: 3.6;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.connector-group.is-ongoing .connector-dot {
+  opacity: 1;
+}
+
 .connector-group.is-highlighted .connector-dot {
   opacity: 1;
 }
