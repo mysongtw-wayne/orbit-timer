@@ -525,7 +525,7 @@ body {
 
 .clock-dial {
   position: relative;
-  width: min(392px, 94vw);
+  width: min(370px, 90vw, 48dvh);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--surface);
@@ -790,6 +790,31 @@ body {
   user-select: none;
 }
 
+.now-marker__countdown {
+  fill: #fff1f2;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+
+.now-marker__countdown[hidden] {
+  display: none;
+}
+
+/* 中央時鐘 1-12 阿拉伯數字 */
+.dial-numbers text {
+  fill: light-dark(#0f172a, #f8fafc);
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  opacity: 0.92;
+  user-select: none;
+}
+
 @keyframes nowPulse {
   0%, 100% {
     opacity: 0.25;
@@ -944,15 +969,15 @@ body {
   min-height: 1.2em;
 }
 
-/* 即時時鐘模式：數位時間在上方、日期與星期幾在下方，中央留白凸顯粗指針與紅秒針 */
+/* 即時時鐘模式：數位時間在上方、日期與星期幾在下方，精準避開 1-12 阿拉伯數字 */
 .clock-core[data-mode="clock"] .dial-content {
   z-index: 4;
   align-self: center;
-  height: 42%;
+  height: 29%;
   justify-content: space-between;
   margin-top: 0;
-  padding: 2px 8px;
-  max-width: 47%;
+  padding: 0 4px;
+  max-width: 38%;
   gap: 0;
   opacity: 0.62;
 }
@@ -962,12 +987,12 @@ body {
 }
 
 .clock-core[data-mode="clock"] .dial-time {
-  font-size: clamp(1.42rem, 4.4vw, 1.72rem);
+  font-size: clamp(1.06rem, 3.1vw, 1.32rem);
 }
 
 .clock-core[data-mode="clock"] .dial-sub {
   margin-top: 0;
-  font-size: clamp(1.2rem, 3.8vw, 1.48rem);
+  font-size: clamp(0.84rem, 2.45vw, 1.12rem);
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: 0.01em;
@@ -1222,7 +1247,7 @@ body {
   background: var(--surface);
 }
 
-/* 外圍待辦卡片列表（手機／窄螢幕留出左右連線走道） */
+/* 外圍待辦卡片列表（手機／iPad 兩欄緊湊排版，單屏免捲動並留出左右直角連線走道） */
 .orbit-tasks {
   position: relative;
   z-index: 6;
@@ -1230,10 +1255,14 @@ body {
   padding: 0 22px;
   list-style: none;
   width: 100%;
-  max-width: 560px;
+  max-width: 680px;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.orbit-tasks .empty-state {
+  grid-column: 1 / -1;
 }
 
 .task-card {
@@ -1475,7 +1504,7 @@ body {
   }
 
   .clock-dial {
-    width: 416px;
+    width: 448px;
   }
 
   .orbit-tasks {
@@ -1527,6 +1556,61 @@ body {
   }
 }
 
+/* 手機與直向 iPad：單屏免捲動緊湊佈局 */
+@media (max-width: 1023px) {
+  .workspace {
+    padding: 2px 10px max(10px, env(safe-area-inset-bottom));
+    min-height: 0;
+    justify-content: flex-start;
+  }
+
+  .orbit-stage {
+    gap: 8px;
+  }
+
+  .clock-core {
+    gap: 6px;
+  }
+
+  .clock-controls {
+    gap: 6px;
+  }
+
+  .orbit-tasks-header {
+    max-width: 680px;
+    padding: 0 22px;
+  }
+
+  .orbit-tasks-header h2 {
+    font-size: 0.84rem;
+  }
+
+  .task-card {
+    padding: 7px 9px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .task-card__title {
+    font-size: 0.78rem;
+    line-height: 1.28;
+  }
+
+  .task-card__meta {
+    font-size: 0.68rem;
+  }
+
+  .task-check {
+    width: 18px;
+    height: 18px;
+  }
+
+  .task-card__edit {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 /* 手機窄螢幕頂部列排版 */
 @media (max-width: 780px) {
   .topbar {
@@ -1534,8 +1618,8 @@ body {
     grid-template-areas:
       "brand actions"
       "switcher switcher";
-    row-gap: 10px;
-    padding-inline: 14px;
+    row-gap: 6px;
+    padding: max(8px, env(safe-area-inset-top)) 12px 6px;
   }
 
   .brand {

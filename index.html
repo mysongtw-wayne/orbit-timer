@@ -153,21 +153,23 @@
             <g id="dayArcsGroup" class="schedule-arcs"></g>
             <g id="nightArcsGroup" class="schedule-arcs"></g>
 
-            <!-- 目前時刻顯眼的 NOW 徽章圖示 -->
+            <!-- 目前時刻顯眼的 NOW 徽章圖示（含距離下一個任務倒數） -->
             <g id="nowMarkerGroup" class="now-marker" aria-hidden="true">
               <line id="nowMarkerTick" class="now-marker__tick" x1="270" y1="46" x2="270" y2="62"/>
               <g id="nowBadge" class="now-marker__badge" transform="translate(270, 46)">
-                <rect class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
-                <rect class="now-marker__pill" x="-20" y="-10" width="40" height="20" rx="10" filter="url(#nowGlow)"/>
-                <text class="now-marker__text" x="0" y="3.8" text-anchor="middle">NOW</text>
+                <rect id="nowBadgePulse" class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
+                <rect id="nowBadgePill" class="now-marker__pill" x="-20" y="-10" width="40" height="20" rx="10" filter="url(#nowGlow)"/>
+                <text id="nowBadgeTitle" class="now-marker__text" x="0" y="3.8" text-anchor="middle">NOW</text>
+                <text id="nowBadgeCountdown" class="now-marker__countdown" x="0" y="10" text-anchor="middle" hidden></text>
               </g>
             </g>
 
             <!-- 中央錶盤底盤 -->
             <circle class="inner-dial-bg" cx="270" cy="270" r="158"/>
 
-            <!-- 60 格錶盤刻度線 -->
+            <!-- 60 格錶盤刻度線與 1-12 阿拉伯數字 -->
             <g id="dialTicks" class="dial-ticks"></g>
+            <g id="dialNumbers" class="dial-numbers" aria-hidden="true"></g>
 
             <!-- 計時進度環（僅倒數／碼錶顯示） -->
             <circle class="dial-progress-bg" cx="270" cy="270" r="153"/>

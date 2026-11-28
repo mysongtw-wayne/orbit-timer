@@ -131,6 +131,7 @@ const dom = {
   overdueCompleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('overdueCompleteBtn')),
   clockDial: /** @type {HTMLElement} */ (document.getElementById('clockDial')),
   dialTicks: /** @type {SVGGElement} */ (document.getElementById('dialTicks')),
+  dialNumbers: /** @type {SVGGElement} */ (document.getElementById('dialNumbers')),
   sleepZoneGroup: /** @type {SVGGElement} */ (document.getElementById('sleepZoneGroup')),
   ringTicksGroup: /** @type {SVGGElement} */ (document.getElementById('ringTicksGroup')),
   ringLabelsGroup: /** @type {SVGGElement} */ (document.getElementById('ringLabelsGroup')),
@@ -140,6 +141,10 @@ const dom = {
   nightArcsGroup: /** @type {SVGGElement} */ (document.getElementById('nightArcsGroup')),
   nowMarkerTick: /** @type {SVGLineElement} */ (document.getElementById('nowMarkerTick')),
   nowBadge: /** @type {SVGGElement} */ (document.getElementById('nowBadge')),
+  nowBadgePulse: /** @type {SVGRectElement} */ (document.getElementById('nowBadgePulse')),
+  nowBadgePill: /** @type {SVGRectElement} */ (document.getElementById('nowBadgePill')),
+  nowBadgeTitle: /** @type {SVGTextElement} */ (document.getElementById('nowBadgeTitle')),
+  nowBadgeCountdown: /** @type {SVGTextElement} */ (document.getElementById('nowBadgeCountdown')),
   arcTooltip: /** @type {HTMLElement} */ (document.getElementById('arcTooltip')),
 
   hourHand: /** @type {SVGLineElement} */ (document.getElementById('hourHand')),
@@ -405,6 +410,19 @@ function buildDialTicks() {
   dom.dialTicks.appendChild(frag);
   dom.dialProgressFg.style.strokeDasharray = String(DIAL_CIRCUMFERENCE);
   dom.dialProgressFg.style.strokeDashoffset = '0';
+
+  // 中央時鐘阿拉伯數字 1 到 12
+  const dialNumsFrag = document.createDocumentFragment();
+  for (let h = 1; h <= 12; h += 1) {
+    const deg = (h % 12) * 30;
+    const pos = polarToCartesian(112, deg);
+    const numEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    numEl.setAttribute('x', pos.x.toFixed(2));
+    numEl.setAttribute('y', pos.y.toFixed(2));
+    numEl.textContent = String(h);
+    dialNumsFrag.appendChild(numEl);
+  }
+  dom.dialNumbers.appendChild(dialNumsFrag);
 
   // 外圈（白天 06–18）與內圈（晚上 18–06）的 12 小時刻度線與兩倍大數字
   const dayHours = ['12', '13', '14', '15', '16', '17', '06/18', '07', '08', '09', '10', '11'];
@@ -833,24 +851,23 @@ function renderConnectors() {
     let dAttr = '';
 
     if (isDesktopOrbit) {
-      // 桌面寬螢幕：從弧段徑向滑出，平滑貝茲曲線連向左右兩側卡片內緣
+      // 桌面寬螢幕：嚴格 90° 直角折線（水平出弧 → 垂直對齊 → 水平接卡片內緣）
       const isCardRight = cardRect.left + cardRect.width / 2 >= dialCenterX;
+      const laneIdx = isCardRight ? rightLaneCount++ : leftLaneCount++;
       x2 = (isCardRight ? cardRect.left : cardRect.right) - stageRect.left;
       y2 = cardRect.top + cardRect.height / 2 - stageRect.top;
 
-      const radialAngle = (anchor.midDeg * Math.PI) / 180;
-      const outwardLen = anchor.ring === 'day' ? 38 : 54;
-      const cx1 = x1 + Math.sin(radialAngle) * outwardLen;
-      const cy1 = y1 - Math.cos(radialAngle) * outwardLen;
-      const cx2 = x2 + (isCardRight ? -46 : 46);
-      const cy2 = y2;
+      const laneShift = 18 + (laneIdx % 5) * 7;
+      const elbowX = isCardRight
+        ? Math.max(x1 + 10, x2 - laneShift)
+        : Math.min(x1 - 10, x2 + laneShift);
 
-      dAttr = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      dAttr = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${elbowX.toFixed(1)} ${y1.toFixed(1)} L ${elbowX.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
     } else {
-      // 手機／窄螢幕：依弧段方位走左／右側邊走道，圓滑繞過中央控制列連到下方卡片側邊
-      const useRightLane = anchor.midDeg > 0 && anchor.midDeg < 180;
+      // 手機／iPad 兩欄單屏模式：嚴格 90° 直角折線（左欄走左側通道、右欄走右側通道）
+      const useRightLane = cardRect.left + cardRect.width / 2 >= dialCenterX;
       const laneIdx = useRightLane ? rightLaneCount++ : leftLaneCount++;
-      const laneOffset = 5 + (laneIdx % 4) * 4;
+      const laneOffset = 4 + (laneIdx % 4) * 4;
       const gutterX = useRightLane
         ? Math.max(cardRect.right - stageRect.left + 6, stageRect.width - laneOffset)
         : Math.min(cardRect.left - stageRect.left - 6, laneOffset);
@@ -858,18 +875,7 @@ function renderConnectors() {
       x2 = (useRightLane ? cardRect.right : cardRect.left) - stageRect.left;
       y2 = cardRect.top + cardRect.height / 2 - stageRect.top;
 
-      const cornerY1 = Math.max(y1 + 24, dialRect.bottom - stageRect.top - 10);
-      const radius = 12;
-      const dirX = useRightLane ? -1 : 1;
-
-      // 從弧段中點滑向側邊走道 → 垂直向下 → 圓角切入卡片左／右邊緣
-      dAttr = [
-        `M ${x1.toFixed(1)} ${y1.toFixed(1)}`,
-        `Q ${gutterX.toFixed(1)} ${y1.toFixed(1)}, ${gutterX.toFixed(1)} ${Math.min(cornerY1, y2 - radius).toFixed(1)}`,
-        `L ${gutterX.toFixed(1)} ${(y2 - radius).toFixed(1)}`,
-        `Q ${gutterX.toFixed(1)} ${y2.toFixed(1)}, ${(gutterX + dirX * Math.min(radius, Math.abs(x2 - gutterX))).toFixed(1)} ${y2.toFixed(1)}`,
-        `L ${x2.toFixed(1)} ${y2.toFixed(1)}`,
-      ].join(' ');
+      dAttr = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${gutterX.toFixed(1)} ${y1.toFixed(1)} L ${gutterX.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
     }
 
     const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -906,7 +912,33 @@ function renderConnectors() {
 }
 
 /**
- * 更新現在時刻在日夜雙環上的顯眼 NOW 徽章位置，並同步設定日夜明暗聚焦狀態
+ * 計算距離今天下一個尚未開始（且未完成）的任務還有幾秒
+ * @param {Date} now
+ * @returns {number | null}
+ */
+function getSecondsUntilNextTask(now) {
+  if (state.selectedDate !== getTodayDateStr()) return null;
+  const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+  /** @type {number | null} */
+  let minDiffSec = null;
+  for (const task of state.tasks) {
+    if (task.done) continue;
+    const startMin = parseTimeToMinutes(task.startTime);
+    if (startMin === null) continue;
+    const startSec = startMin * 60;
+    if (startSec > nowSec) {
+      const diff = startSec - nowSec;
+      if (minDiffSec === null || diff < minDiffSec) {
+        minDiffSec = diff;
+      }
+    }
+  }
+  return minDiffSec;
+}
+
+/**
+ * 更新現在時刻在日夜雙環上的顯眼 NOW 徽章位置（含距離下個任務倒數）與日夜明暗聚焦
  */
 function updateNowMarker() {
   const now = new Date();
@@ -929,6 +961,47 @@ function updateNowMarker() {
   dom.nowMarkerTick.setAttribute('y1', tickIn.y.toFixed(2));
   dom.nowMarkerTick.setAttribute('x2', tickOut.x.toFixed(2));
   dom.nowMarkerTick.setAttribute('y2', tickOut.y.toFixed(2));
+
+  // NOW 徽章：若有下一個任務，顯示「NOW」＋「XX時XX分XX秒」倒數
+  const nextDiffSec = getSecondsUntilNextTask(now);
+  if (nextDiffSec !== null) {
+    const hh = Math.floor(nextDiffSec / 3600);
+    const mm = Math.floor((nextDiffSec % 3600) / 60);
+    const ss = nextDiffSec % 60;
+    const countdownText = `${String(hh).padStart(2, '0')}時${String(mm).padStart(2, '0')}分${String(ss).padStart(2, '0')}秒`;
+
+    dom.nowBadgePulse.setAttribute('x', '-45');
+    dom.nowBadgePulse.setAttribute('y', '-15');
+    dom.nowBadgePulse.setAttribute('width', '90');
+    dom.nowBadgePulse.setAttribute('height', '30');
+    dom.nowBadgePulse.setAttribute('rx', '12');
+
+    dom.nowBadgePill.setAttribute('x', '-44');
+    dom.nowBadgePill.setAttribute('y', '-14');
+    dom.nowBadgePill.setAttribute('width', '88');
+    dom.nowBadgePill.setAttribute('height', '28');
+    dom.nowBadgePill.setAttribute('rx', '11');
+
+    dom.nowBadgeTitle.setAttribute('y', '-2.5');
+    dom.nowBadgeCountdown.textContent = countdownText;
+    dom.nowBadgeCountdown.setAttribute('y', '9.5');
+    dom.nowBadgeCountdown.hidden = false;
+  } else {
+    dom.nowBadgePulse.setAttribute('x', '-21');
+    dom.nowBadgePulse.setAttribute('y', '-11');
+    dom.nowBadgePulse.setAttribute('width', '42');
+    dom.nowBadgePulse.setAttribute('height', '22');
+    dom.nowBadgePulse.setAttribute('rx', '11');
+
+    dom.nowBadgePill.setAttribute('x', '-20');
+    dom.nowBadgePill.setAttribute('y', '-10');
+    dom.nowBadgePill.setAttribute('width', '40');
+    dom.nowBadgePill.setAttribute('height', '20');
+    dom.nowBadgePill.setAttribute('rx', '10');
+
+    dom.nowBadgeTitle.setAttribute('y', '3.8');
+    dom.nowBadgeCountdown.hidden = true;
+  }
 
   // NOW 圓角膠囊徽章保持水平正向可讀
   const badgePos = polarToCartesian(radius, deg);
