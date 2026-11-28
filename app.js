@@ -50,10 +50,10 @@ const STORAGE_KEYS = {
 
 const DIAL_VIEWBOX = 540;
 const DIAL_CENTER = 270;
-const DIAL_PROGRESS_RADIUS = 153;
+const DIAL_PROGRESS_RADIUS = 144;
 const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_PROGRESS_RADIUS;
-const RING_DAY_RADIUS = 224;   // 外圈：白天 06:00–18:00
-const RING_NIGHT_RADIUS = 176; // 內圈：晚上 18:00–06:00
+const RING_DAY_RADIUS = 212;   // 外圈：白天 06:00–18:00
+const RING_NIGHT_RADIUS = 164; // 內圈：晚上 18:00–06:00
 
 const PALETTE = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
 
@@ -137,7 +137,6 @@ const dom = {
   dialTicks: /** @type {SVGGElement} */ (document.getElementById('dialTicks')),
   dialNumbers: /** @type {SVGGElement} */ (document.getElementById('dialNumbers')),
   sleepZoneGroup: /** @type {SVGGElement} */ (document.getElementById('sleepZoneGroup')),
-  ringTicksGroup: /** @type {SVGGElement} */ (document.getElementById('ringTicksGroup')),
   ringLabelsGroup: /** @type {SVGGElement} */ (document.getElementById('ringLabelsGroup')),
   dialProgressFg: /** @type {SVGCircleElement} */ (document.getElementById('dialProgressFg')),
   crossBridgeGroup: /** @type {SVGGElement} */ (document.getElementById('crossBridgeGroup')),
@@ -387,15 +386,15 @@ function getTaskPeriod(task) {
 }
 
 /**
- * 繪製 60 格中央錶盤刻度，以及外圈（白天）與內圈（晚上）的每小時刻度與數字
+ * 繪製包裹整個雙環的最外框 60 格時鐘刻度、中央 1–12 阿拉伯數字，以及白天／晚上小時數字
  */
 function buildDialTicks() {
   const frag = document.createDocumentFragment();
   for (let i = 0; i < 60; i += 1) {
     const angle = (i * 6 * Math.PI) / 180;
     const isMajor = i % 5 === 0;
-    const innerR = isMajor ? 132 : 138;
-    const outerR = 148;
+    const innerR = isMajor ? 253 : 259;
+    const outerR = 266;
 
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('x1', String(DIAL_CENTER + innerR * Math.sin(angle)));
@@ -411,11 +410,11 @@ function buildDialTicks() {
   dom.dialProgressFg.style.strokeDasharray = String(DIAL_CIRCUMFERENCE);
   dom.dialProgressFg.style.strokeDashoffset = '0';
 
-  // 中央時鐘阿拉伯數字 1 到 12
+  // 中央時鐘阿拉伯數字 1 到 12（移除內部刻度後更舒展）
   const dialNumsFrag = document.createDocumentFragment();
   for (let h = 1; h <= 12; h += 1) {
     const deg = (h % 12) * 30;
-    const pos = polarToCartesian(112, deg);
+    const pos = polarToCartesian(126, deg);
     const numEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     numEl.setAttribute('x', pos.x.toFixed(2));
     numEl.setAttribute('y', pos.y.toFixed(2));
@@ -424,31 +423,17 @@ function buildDialTicks() {
   }
   dom.dialNumbers.appendChild(dialNumsFrag);
 
-  // 外圈（白天 06–18）與內圈（晚上 18–06）的 12 小時刻度線與兩倍大數字
+  // 外圈（白天 06–18）與內圈（晚上 18–06）的 12 小時數字
   const dayHours = ['12', '13', '14', '15', '16', '17', '06/18', '07', '08', '09', '10', '11'];
   const nightHours = ['00', '01', '02', '03', '04', '05', '18', '19', '20', '21', '22', '23'];
 
-  const ticksFrag = document.createDocumentFragment();
   const labelsFrag = document.createDocumentFragment();
 
   for (let i = 0; i < 12; i += 1) {
     const deg = i * 30;
-    const isMajor = i % 3 === 0;
-
-    // 外圈白天小時刻度
-    const dIn = polarToCartesian(217, deg);
-    const dOut = polarToCartesian(231, deg);
-    const dayTick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    dayTick.setAttribute('x1', dIn.x.toFixed(2));
-    dayTick.setAttribute('y1', dIn.y.toFixed(2));
-    dayTick.setAttribute('x2', dOut.x.toFixed(2));
-    dayTick.setAttribute('y2', dOut.y.toFixed(2));
-    dayTick.classList.add('ring-tick--day');
-    if (isMajor) dayTick.classList.add('is-major');
-    ticksFrag.appendChild(dayTick);
 
     // 外圈白天小時數字
-    const dLabelPos = polarToCartesian(250, deg);
+    const dLabelPos = polarToCartesian(236, deg);
     const dayLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     dayLabel.setAttribute('x', dLabelPos.x.toFixed(2));
     dayLabel.setAttribute('y', dLabelPos.y.toFixed(2));
@@ -458,20 +443,8 @@ function buildDialTicks() {
     dayLabel.textContent = dayHours[i];
     labelsFrag.appendChild(dayLabel);
 
-    // 內圈晚上小時刻度
-    const nIn = polarToCartesian(170, deg);
-    const nOut = polarToCartesian(182, deg);
-    const nightTick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    nightTick.setAttribute('x1', nIn.x.toFixed(2));
-    nightTick.setAttribute('y1', nIn.y.toFixed(2));
-    nightTick.setAttribute('x2', nOut.x.toFixed(2));
-    nightTick.setAttribute('y2', nOut.y.toFixed(2));
-    nightTick.classList.add('ring-tick--night');
-    if (isMajor) nightTick.classList.add('is-major');
-    ticksFrag.appendChild(nightTick);
-
     // 內圈晚上小時數字
-    const nLabelPos = polarToCartesian(200, deg);
+    const nLabelPos = polarToCartesian(188, deg);
     const nightLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     nightLabel.setAttribute('x', nLabelPos.x.toFixed(2));
     nightLabel.setAttribute('y', nLabelPos.y.toFixed(2));
@@ -481,7 +454,6 @@ function buildDialTicks() {
     labelsFrag.appendChild(nightLabel);
   }
 
-  dom.ringTicksGroup.appendChild(ticksFrag);
   dom.ringLabelsGroup.appendChild(labelsFrag);
 
   // 繪製內圈睡眠時段（晚上 23:00 = 330° 至 早上 06:00 = 180°，共 7 小時 210°）
@@ -730,7 +702,7 @@ function onArcDragMove(event) {
   let newStartMin = ((arcDragState.origStartMin + snappedDeltaMin) % 1440 + 1440) % 1440;
 
   // 依據指標所在半徑支援外圈（白天 06–18）與內圈（晚上 18–06）自由切換
-  const pointerInDayRing = polar.radius > 200;
+  const pointerInDayRing = polar.radius > 188;
   const startIsDay = newStartMin >= 360 && newStartMin < 1080;
   if (pointerInDayRing && !startIsDay) {
     newStartMin = (newStartMin + 720) % 1440;
@@ -980,6 +952,8 @@ function updateNowMarker() {
   const nextPeriod = isDay ? 'day' : 'night';
   if (dom.clockCore.dataset.period !== nextPeriod) {
     dom.clockCore.dataset.period = nextPeriod;
+  }
+  if (dom.orbitStage.dataset.period !== nextPeriod) {
     dom.orbitStage.dataset.period = nextPeriod;
   }
 

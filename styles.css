@@ -591,6 +591,13 @@ body {
   pointer-events: none;
 }
 
+/* 最外框：包裹整個雙環的極細時鐘外框線 */
+.outer-bezel-ring {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
 /* 日夜雙環底軌 */
 .schedule-track {
   fill: none;
@@ -675,24 +682,23 @@ body {
 
 .ring-hour-labels text.ring-label--day {
   fill: var(--day-accent);
-  font-size: 18px;
+  font-size: 16.5px;
   opacity: 0.94;
 }
 
 .ring-hour-labels text.ring-label--day.is-dual {
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 
 .ring-hour-labels text.ring-label--night {
   fill: var(--night-accent);
-  font-size: 16px;
+  font-size: 15px;
   opacity: 0.9;
 }
 
-/* 日夜自動明暗聚焦：白天時壓暗內圈（晚上），晚上時壓暗外圈（白天） */
+/* 日夜自動明暗聚焦：白天時內圈晚上弧段與卡片變半透明，晚上時外圈白天變半透明 */
 .schedule-track,
 .sleep-zone,
-.ring-ticks line,
 .ring-hour-labels text,
 .schedule-arcs {
   transition: opacity 0.3s ease;
@@ -700,17 +706,16 @@ body {
 
 .clock-core[data-period="day"] .schedule-track--night,
 .clock-core[data-period="day"] .sleep-zone,
-.clock-core[data-period="day"] .ring-tick--night,
 .clock-core[data-period="day"] .ring-label--night {
-  opacity: 0.2;
+  opacity: 0.22;
 }
 
 .clock-core[data-period="day"] #nightArcsGroup {
-  opacity: 0.14;
+  opacity: 0.22;
 }
 
 .clock-core[data-period="day"] #nightArcsGroup:hover {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .clock-core[data-period="day"] .ring-legend__item--night {
@@ -718,27 +723,33 @@ body {
 }
 
 .clock-core[data-period="night"] .schedule-track--day,
-.clock-core[data-period="night"] .ring-tick--day,
 .clock-core[data-period="night"] .ring-label--day {
-  opacity: 0.2;
+  opacity: 0.22;
 }
 
 .clock-core[data-period="night"] #dayArcsGroup {
-  opacity: 0.14;
+  opacity: 0.22;
 }
 
 .clock-core[data-period="night"] #dayArcsGroup:hover {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .clock-core[data-period="night"] .ring-legend__item--day {
   opacity: 0.4;
 }
 
-/* 非當前日夜時段的任務卡片與直角連線：變透明隱約可見，懸停或選取時恢復清晰 */
+/* 非當前日夜時段的外圍任務卡片（含內部文字）與直角連線：變為半透明 */
 .orbit-stage[data-period="day"] .task-card[data-period="night"],
 .orbit-stage[data-period="night"] .task-card[data-period="day"] {
-  opacity: 0.26;
+  opacity: 0.34;
+}
+
+.orbit-stage[data-period="day"] .task-card[data-period="night"] .task-card__title,
+.orbit-stage[data-period="day"] .task-card[data-period="night"] .task-card__meta,
+.orbit-stage[data-period="night"] .task-card[data-period="day"] .task-card__title,
+.orbit-stage[data-period="night"] .task-card[data-period="day"] .task-card__meta {
+  opacity: 0.72;
 }
 
 .orbit-stage[data-period="day"] .task-card[data-period="night"]:hover,
@@ -750,9 +761,16 @@ body {
   opacity: 1;
 }
 
+.orbit-stage[data-period="day"] .task-card[data-period="night"]:hover .task-card__title,
+.orbit-stage[data-period="day"] .task-card[data-period="night"]:hover .task-card__meta,
+.orbit-stage[data-period="night"] .task-card[data-period="day"]:hover .task-card__title,
+.orbit-stage[data-period="night"] .task-card[data-period="day"]:hover .task-card__meta {
+  opacity: 1;
+}
+
 .orbit-stage[data-period="day"] .connector-group[data-period="night"],
 .orbit-stage[data-period="night"] .connector-group[data-period="day"] {
-  opacity: 0.15;
+  opacity: 0.2;
 }
 
 .orbit-stage[data-period="day"] .connector-group[data-period="night"].is-highlighted,
@@ -882,7 +900,7 @@ body {
 .dial-numbers text {
   fill: light-dark(#0f172a, #f8fafc);
   font-family: var(--font-sans);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;
