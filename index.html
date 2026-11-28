@@ -116,7 +116,10 @@
         <div class="overdue-banner" id="overdueBanner" role="status" aria-live="polite" hidden>
           <span class="overdue-banner__dot" aria-hidden="true"></span>
           <span class="overdue-banner__text" id="overdueBannerText"></span>
-          <button type="button" class="overdue-banner__btn" id="overdueCompleteBtn">標記完成</button>
+          <div class="overdue-banner__actions">
+            <button type="button" class="overdue-banner__btn overdue-banner__btn--ghost" id="overdueDismissBtn">關閉</button>
+            <button type="button" class="overdue-banner__btn" id="overdueCompleteBtn">回報已完成</button>
+          </div>
         </div>
 
         <div class="clock-dial" id="clockDial">

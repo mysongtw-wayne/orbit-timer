@@ -543,6 +543,13 @@ body {
   white-space: nowrap;
 }
 
+.overdue-banner__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .overdue-banner__btn {
   appearance: none;
   border: none;
@@ -551,11 +558,22 @@ body {
   font: inherit;
   font-size: 0.74rem;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   flex-shrink: 0;
-  transition: filter 0.15s ease, transform 0.12s ease;
+  transition: filter 0.15s ease, transform 0.12s ease, background-color 0.15s ease;
+}
+
+.overdue-banner__btn--ghost {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  opacity: 0.85;
+}
+
+.overdue-banner__btn--ghost:hover {
+  opacity: 1;
 }
 
 .overdue-banner__btn:hover {
@@ -705,9 +723,14 @@ body {
 }
 
 .clock-core[data-period="day"] .schedule-track--night,
-.clock-core[data-period="day"] .sleep-zone,
-.clock-core[data-period="day"] .ring-label--night {
+.clock-core[data-period="day"] .sleep-zone {
   opacity: 0.22;
+}
+
+/* 白天還沒到晚上時間時，隱藏內圈晚上數字維持整潔 */
+.clock-core[data-period="day"] .ring-label--night {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .clock-core[data-period="day"] #nightArcsGroup {

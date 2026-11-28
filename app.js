@@ -94,6 +94,9 @@ const state = {
 /** @type {Record<string, TaskMetaRecord>} */
 let taskMetaMap = {};
 
+/** @type {Set<string>} 已手動關閉不再提醒的逾時任務 ID */
+const dismissedOverdueIds = new Set();
+
 /** @type {number | null} */
 let toastTimer = null;
 
@@ -132,6 +135,7 @@ const dom = {
   nextTaskCountdown: /** @type {HTMLElement} */ (document.getElementById('nextTaskCountdown')),
   overdueBanner: /** @type {HTMLElement} */ (document.getElementById('overdueBanner')),
   overdueBannerText: /** @type {HTMLElement} */ (document.getElementById('overdueBannerText')),
+  overdueDismissBtn: /** @type {HTMLButtonElement} */ (document.getElementById('overdueDismissBtn')),
   overdueCompleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('overdueCompleteBtn')),
   clockDial: /** @type {HTMLElement} */ (document.getElementById('clockDial')),
   dialTicks: /** @type {SVGGElement} */ (document.getElementById('dialTicks')),
@@ -992,7 +996,9 @@ function isTaskOverdue(task) {
  * 更新圖形正上方的「逾時未回報進度」提醒橫幅
  */
 function renderOverdueBanner() {
-  const overdueList = state.tasks.filter(isTaskOverdue);
+  const overdueList = state.tasks.filter(
+    (t) => isTaskOverdue(t) && !dismissedOverdueIds.has(t.id)
+  );
   if (overdueList.length === 0) {
     if (!dom.overdueBanner.hidden) {
       dom.overdueBanner.hidden = true;
@@ -1005,6 +1011,7 @@ function renderOverdueBanner() {
   const countPrefix = overdueList.length > 1 ? `已逾時未回報（${overdueList.length} 項）：` : '已逾時未回報：';
   dom.overdueBannerText.textContent = `${countPrefix}${first.title}（已過 ${first.endTime}）`;
   dom.overdueCompleteBtn.dataset.taskId = first.id;
+  dom.overdueDismissBtn.dataset.taskId = first.id;
 
   const wasHidden = dom.overdueBanner.hidden;
   dom.overdueBanner.hidden = false;
@@ -1869,7 +1876,14 @@ function bindEvents() {
     updateClockDisplay();
   });
 
-  // 逾時提醒橫幅：一鍵標記完成回報進度
+  // 逾時提醒橫幅：「關閉」與「回報已完成」按鈕
+  dom.overdueDismissBtn.addEventListener('click', () => {
+    const taskId = dom.overdueDismissBtn.dataset.taskId;
+    if (!taskId) return;
+    dismissedOverdueIds.add(taskId);
+    renderOverdueBanner();
+  });
+
   dom.overdueCompleteBtn.addEventListener('click', () => {
     const taskId = dom.overdueCompleteBtn.dataset.taskId;
     if (!taskId) return;
