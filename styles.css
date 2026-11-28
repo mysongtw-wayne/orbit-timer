@@ -725,6 +725,30 @@ body {
   opacity: 0.9;
 }
 
+/* 時針目前指向的小時數字：放大為兩倍且呈現純白色 */
+.ring-hour-labels text.is-current-hour {
+  fill: #ffffff;
+  opacity: 1 !important;
+  font-weight: 800;
+  filter: light-dark(
+    drop-shadow(0 1px 4px rgba(15, 23, 42, 0.72)),
+    drop-shadow(0 0 8px rgba(255, 255, 255, 0.55))
+  );
+  transition: font-size 0.25s ease, fill 0.25s ease, opacity 0.25s ease;
+}
+
+.ring-hour-labels text.ring-label--day.is-current-hour {
+  font-size: 33px;
+}
+
+.ring-hour-labels text.ring-label--day.is-dual.is-current-hour {
+  font-size: 25px;
+}
+
+.ring-hour-labels text.ring-label--night.is-current-hour {
+  font-size: 30px;
+}
+
 /* 日夜自動明暗聚焦：白天時內圈晚上弧段與卡片變半透明，晚上時外圈白天變半透明 */
 .schedule-track,
 .sleep-zone,

@@ -416,7 +416,9 @@ function buildDialTicks() {
 
   // 外圈（白天 06–18）與內圈（晚上 18–06）的 12 小時數字
   const dayHours = ['12', '13', '14', '15', '16', '17', '06/18', '07', '08', '09', '10', '11'];
+  const dayHourValues = [12, 13, 14, 15, 16, 17, 6, 7, 8, 9, 10, 11];
   const nightHours = ['00', '01', '02', '03', '04', '05', '18', '19', '20', '21', '22', '23'];
+  const nightHourValues = [0, 1, 2, 3, 4, 5, 18, 19, 20, 21, 22, 23];
 
   const labelsFrag = document.createDocumentFragment();
 
@@ -431,6 +433,7 @@ function buildDialTicks() {
     dayLabel.setAttribute('text-anchor', 'middle');
     dayLabel.classList.add('ring-label--day');
     if (i === 6) dayLabel.classList.add('is-dual');
+    dayLabel.dataset.hour = String(dayHourValues[i]);
     dayLabel.textContent = dayHours[i];
     labelsFrag.appendChild(dayLabel);
 
@@ -441,6 +444,7 @@ function buildDialTicks() {
     nightLabel.setAttribute('y', nLabelPos.y.toFixed(2));
     nightLabel.setAttribute('text-anchor', 'middle');
     nightLabel.classList.add('ring-label--night');
+    nightLabel.dataset.hour = String(nightHourValues[i]);
     nightLabel.textContent = nightHours[i];
     labelsFrag.appendChild(nightLabel);
   }
@@ -971,6 +975,13 @@ function updateNowMarker() {
   // NOW 精巧紅色膠囊維持單行正向可讀，不遮擋環上文字
   const badgePos = polarToCartesian(radius, deg);
   dom.nowBadge.setAttribute('transform', `translate(${badgePos.x.toFixed(2)}, ${badgePos.y.toFixed(2)})`);
+
+  // 高亮時針目前對應的小時數字（放大為兩倍且呈現純白色）
+  const currentHourStr = String(now.getHours());
+  dom.ringLabelsGroup.querySelectorAll('text').forEach((el) => {
+    const isCurrent = /** @type {SVGTextElement} */ (el).dataset.hour === currentHourStr;
+    el.classList.toggle('is-current-hour', isCurrent);
+  });
 
   // 更新上方「距下一個任務開始」倒數膠囊與進行中任務連線加粗
   renderNextTaskBanner(now);
