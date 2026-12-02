@@ -1567,7 +1567,7 @@ function updateScheduleNowLine(now = new Date()) {
 }
 
 /**
- * 繪製右側詳情卡的簡約桌上型鬧鐘 SVG（含雙鈴鐺、頂部按鈕、小腳架、12 小時扇形與即時圓點）
+ * 繪製右側詳情卡的極簡圓形 12 小時制時鐘 SVG（無外部裝飾，放大清晰 1–12 數字、60 格刻度與即時指針）
  * @param {OrbitTask} task
  */
 function renderScheduleDetailClock(task) {
@@ -1577,9 +1577,8 @@ function renderScheduleDetailClock(task) {
 
   const ns = 'http://www.w3.org/2000/svg';
   const cx = 110;
-  const cy = 122;
-  const bezelR = 76;
-  const dialR = 68;
+  const cy = 110;
+  const dialR = 92;
 
   /**
    * 依 12 小時制角度（0°=12點順時針）回傳 SVG 座標
@@ -1594,84 +1593,7 @@ function renderScheduleDetailClock(task) {
     };
   };
 
-  // 1. 桌面微陰影
-  const shadow = document.createElementNS(ns, 'ellipse');
-  shadow.setAttribute('class', 'alarm-clock__shadow');
-  shadow.setAttribute('cx', String(cx));
-  shadow.setAttribute('cy', '217');
-  shadow.setAttribute('rx', '58');
-  shadow.setAttribute('ry', '5');
-  svg.appendChild(shadow);
-
-  // 2. 底部兩隻簡約小腳架
-  const leftFootStart = pt(bezelR - 2, 214);
-  const leftFootEnd = { x: leftFootStart.x - 12, y: 211 };
-  const rightFootStart = pt(bezelR - 2, 146);
-  const rightFootEnd = { x: rightFootStart.x + 12, y: 211 };
-
-  [
-    [leftFootStart, leftFootEnd],
-    [rightFootStart, rightFootEnd],
-  ].forEach(([pStart, pEnd]) => {
-    const foot = document.createElementNS(ns, 'line');
-    foot.setAttribute('class', 'alarm-clock__foot');
-    foot.setAttribute('x1', pStart.x.toFixed(2));
-    foot.setAttribute('y1', pStart.y.toFixed(2));
-    foot.setAttribute('x2', pEnd.x.toFixed(2));
-    foot.setAttribute('y2', pEnd.y.toFixed(2));
-    svg.appendChild(foot);
-  });
-
-  // 3. 頂部中央鬧鐘按鍵與短柱
-  const topStem = document.createElementNS(ns, 'line');
-  topStem.setAttribute('class', 'alarm-clock__stem');
-  topStem.setAttribute('x1', String(cx));
-  topStem.setAttribute('y1', String(cy - bezelR));
-  topStem.setAttribute('x2', String(cx));
-  topStem.setAttribute('y2', String(cy - bezelR - 14));
-  svg.appendChild(topStem);
-
-  const topKnob = document.createElementNS(ns, 'rect');
-  topKnob.setAttribute('class', 'alarm-clock__knob');
-  topKnob.setAttribute('x', String(cx - 12));
-  topKnob.setAttribute('y', String(cy - bezelR - 20));
-  topKnob.setAttribute('width', '24');
-  topKnob.setAttribute('height', '8');
-  topKnob.setAttribute('rx', '4');
-  svg.appendChild(topKnob);
-
-  // 4. 左右對稱簡約雙鈴鐺
-  [-36, 36].forEach((angle) => {
-    const bellGroup = document.createElementNS(ns, 'g');
-    bellGroup.setAttribute('transform', `rotate(${angle} ${cx} ${cy})`);
-
-    const stem = document.createElementNS(ns, 'line');
-    stem.setAttribute('class', 'alarm-clock__stem');
-    stem.setAttribute('x1', String(cx));
-    stem.setAttribute('y1', String(cy - bezelR));
-    stem.setAttribute('x2', String(cx));
-    stem.setAttribute('y2', String(cy - bezelR - 10));
-
-    const dome = document.createElementNS(ns, 'path');
-    dome.setAttribute('class', 'alarm-clock__bell');
-    const bellBaseY = cy - bezelR - 8;
-    dome.setAttribute(
-      'd',
-      `M ${cx - 21} ${bellBaseY} A 21 17 0 0 1 ${cx + 21} ${bellBaseY} Z`
-    );
-
-    bellGroup.append(stem, dome);
-    svg.appendChild(bellGroup);
-  });
-
-  // 5. 鬧鐘圓形外殼與內層鐘面
-  const bezel = document.createElementNS(ns, 'circle');
-  bezel.setAttribute('class', 'alarm-clock__bezel');
-  bezel.setAttribute('cx', String(cx));
-  bezel.setAttribute('cy', String(cy));
-  bezel.setAttribute('r', String(bezelR));
-  svg.appendChild(bezel);
-
+  // 1. 純淨圓形鐘面外框
   const ring = document.createElementNS(ns, 'circle');
   ring.setAttribute('class', 'schedule-clock__ring');
   ring.setAttribute('cx', String(cx));
@@ -1679,7 +1601,7 @@ function renderScheduleDetailClock(task) {
   ring.setAttribute('r', String(dialR));
   svg.appendChild(ring);
 
-  // 6. 任務起訖扇形區塊
+  // 2. 任務起訖扇形區塊
   const rawStart = parseTimeToMinutes(task.startTime);
   const rawEnd = parseTimeToMinutes(task.endTime);
 
@@ -1706,9 +1628,9 @@ function renderScheduleDetailClock(task) {
       fullCircle.setAttribute('cy', String(cy));
       fullCircle.setAttribute('r', String(sectorR));
       fullCircle.setAttribute('fill', task.color);
-      fullCircle.setAttribute('fill-opacity', '0.3');
+      fullCircle.setAttribute('fill-opacity', '0.28');
       fullCircle.setAttribute('stroke', task.color);
-      fullCircle.setAttribute('stroke-width', '2');
+      fullCircle.setAttribute('stroke-width', '2.2');
       svg.appendChild(fullCircle);
     } else {
       const p1 = pt(sectorR, startDeg);
@@ -1725,20 +1647,20 @@ function renderScheduleDetailClock(task) {
       sector.setAttribute('class', 'schedule-clock__sector');
       sector.setAttribute('d', d);
       sector.setAttribute('fill', task.color);
-      sector.setAttribute('fill-opacity', '0.3');
+      sector.setAttribute('fill-opacity', '0.28');
       sector.setAttribute('stroke', task.color);
-      sector.setAttribute('stroke-width', '2');
+      sector.setAttribute('stroke-width', '2.2');
       sector.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(sector);
     }
   }
 
-  // 7. 60 格分針小刻度與 12 格整點刻度
+  // 3. 60 格分針小刻度與 12 格整點刻度
   for (let i = 0; i < 60; i++) {
     const deg = i * 6;
     const isHour = i % 5 === 0;
     const isMajor = i % 15 === 0;
-    const innerR = isMajor ? dialR - 7.5 : isHour ? dialR - 5.5 : dialR - 3;
+    const innerR = isMajor ? dialR - 9 : isHour ? dialR - 6.5 : dialR - 3.5;
     const inner = pt(innerR, deg);
     const outer = pt(dialR - 1, deg);
     const tick = document.createElementNS(ns, 'line');
@@ -1757,7 +1679,7 @@ function renderScheduleDetailClock(task) {
     svg.appendChild(tick);
   }
 
-  // 8. 真實時間指針（時針、分針、秒針）
+  // 4. 真實時間指針（時針、分針、秒針）
   const handsGroup = document.createElementNS(ns, 'g');
   handsGroup.setAttribute('id', 'alarmClockHands');
 
@@ -1767,7 +1689,7 @@ function renderScheduleDetailClock(task) {
   hourHand.setAttribute('x1', String(cx));
   hourHand.setAttribute('y1', String(cy));
   hourHand.setAttribute('x2', String(cx));
-  hourHand.setAttribute('y2', String(cy - 33));
+  hourHand.setAttribute('y2', String(cy - 44));
 
   const minuteHand = document.createElementNS(ns, 'line');
   minuteHand.setAttribute('id', 'alarmMinuteHand');
@@ -1775,20 +1697,20 @@ function renderScheduleDetailClock(task) {
   minuteHand.setAttribute('x1', String(cx));
   minuteHand.setAttribute('y1', String(cy));
   minuteHand.setAttribute('x2', String(cx));
-  minuteHand.setAttribute('y2', String(cy - 49));
+  minuteHand.setAttribute('y2', String(cy - 64));
 
   const secondHand = document.createElementNS(ns, 'line');
   secondHand.setAttribute('id', 'alarmSecondHand');
   secondHand.setAttribute('class', 'alarm-clock__hand alarm-clock__hand--second');
   secondHand.setAttribute('x1', String(cx));
-  secondHand.setAttribute('y1', String(cy + 10));
+  secondHand.setAttribute('y1', String(cy + 12));
   secondHand.setAttribute('x2', String(cx));
-  secondHand.setAttribute('y2', String(cy - 54));
+  secondHand.setAttribute('y2', String(cy - 70));
 
   handsGroup.append(hourHand, minuteHand, secondHand);
   svg.appendChild(handsGroup);
 
-  // 9. 鬧鐘正中央顯示太陽（白天）或月亮（晚上）圖示（蓋住指針軸心）
+  // 5. 鐘面正中央顯示太陽（白天）或月亮（晚上）圖示
   const period = getTaskPeriod(task) || 'day';
   const centerGroup = document.createElementNS(ns, 'g');
   centerGroup.setAttribute('transform', `translate(${cx}, ${cy})`);
@@ -1798,7 +1720,7 @@ function renderScheduleDetailClock(task) {
   centerBadge.setAttribute('class', 'alarm-clock__center-badge');
   centerBadge.setAttribute('cx', '0');
   centerBadge.setAttribute('cy', '0');
-  centerBadge.setAttribute('r', '13.5');
+  centerBadge.setAttribute('r', '15');
   centerGroup.appendChild(centerBadge);
 
   if (period === 'day') {
@@ -1806,18 +1728,18 @@ function renderScheduleDetailClock(task) {
     sunCore.setAttribute('class', 'alarm-clock__sun');
     sunCore.setAttribute('cx', '0');
     sunCore.setAttribute('cy', '0');
-    sunCore.setAttribute('r', '4');
+    sunCore.setAttribute('r', '4.4');
     centerGroup.appendChild(sunCore);
 
     for (let i = 0; i < 8; i++) {
       const a = (i * 45 * Math.PI) / 180;
       const ray = document.createElementNS(ns, 'line');
       ray.setAttribute('class', 'alarm-clock__sun');
-      ray.setAttribute('stroke-width', '1.6');
-      ray.setAttribute('x1', (Math.cos(a) * 6.2).toFixed(2));
-      ray.setAttribute('y1', (Math.sin(a) * 6.2).toFixed(2));
-      ray.setAttribute('x2', (Math.cos(a) * 8.8).toFixed(2));
-      ray.setAttribute('y2', (Math.sin(a) * 8.8).toFixed(2));
+      ray.setAttribute('stroke-width', '1.7');
+      ray.setAttribute('x1', (Math.cos(a) * 6.8).toFixed(2));
+      ray.setAttribute('y1', (Math.sin(a) * 6.8).toFixed(2));
+      ray.setAttribute('x2', (Math.cos(a) * 9.6).toFixed(2));
+      ray.setAttribute('y2', (Math.sin(a) * 9.6).toFixed(2));
       centerGroup.appendChild(ray);
     }
   } else {
@@ -1825,24 +1747,24 @@ function renderScheduleDetailClock(task) {
     moon.setAttribute('class', 'alarm-clock__moon');
     moon.setAttribute(
       'd',
-      'M 2.2 -6.6 A 7 7 0 1 0 7 3.1 A 5.3 5.3 0 1 1 2.2 -6.6 Z'
+      'M 2.4 -7.2 A 7.6 7.6 0 1 0 7.6 3.4 A 5.8 5.8 0 1 1 2.4 -7.2 Z'
     );
     centerGroup.appendChild(moon);
 
     const star = document.createElementNS(ns, 'circle');
     star.setAttribute('class', 'alarm-clock__moon');
-    star.setAttribute('cx', '5.3');
-    star.setAttribute('cy', '-4.2');
-    star.setAttribute('r', '1.15');
+    star.setAttribute('cx', '5.8');
+    star.setAttribute('cy', '-4.6');
+    star.setAttribute('r', '1.25');
     centerGroup.appendChild(star);
   }
 
   svg.appendChild(centerGroup);
 
-  // 10. 1 到 12 整點數字置於最上層，清晰易讀
+  // 6. 1 到 12 整點數字置於最上層，放大易讀
   for (let h = 1; h <= 12; h++) {
     const deg = (h % 12) * 30;
-    const pos = pt(dialR - 16.5, deg);
+    const pos = pt(dialR - 22, deg);
     const txt = document.createElementNS(ns, 'text');
     txt.setAttribute(
       'class',
@@ -1856,7 +1778,7 @@ function renderScheduleDetailClock(task) {
     svg.appendChild(txt);
   }
 
-  // 11. 時鐘外框圓圈上的「現在時間」圓點
+  // 7. 時鐘外框圓圈上的「現在時間」圓點
   const nowGroup = document.createElementNS(ns, 'g');
   nowGroup.setAttribute('id', 'scheduleClockNowDot');
 
@@ -1864,13 +1786,13 @@ function renderScheduleDetailClock(task) {
   nowHalo.setAttribute('class', 'schedule-clock__now-halo');
   nowHalo.setAttribute('cx', '0');
   nowHalo.setAttribute('cy', '0');
-  nowHalo.setAttribute('r', '8.5');
+  nowHalo.setAttribute('r', '9');
 
   const nowDot = document.createElementNS(ns, 'circle');
   nowDot.setAttribute('class', 'schedule-clock__now-dot');
   nowDot.setAttribute('cx', '0');
   nowDot.setAttribute('cy', '0');
-  nowDot.setAttribute('r', '4.8');
+  nowDot.setAttribute('r', '5.2');
 
   nowGroup.append(nowHalo, nowDot);
   svg.appendChild(nowGroup);
@@ -1879,7 +1801,7 @@ function renderScheduleDetailClock(task) {
 }
 
 /**
- * 更新簡約桌上型鬧鐘的真實時間指針（時／分／秒）與外框「現在時間」圓點
+ * 更新極簡圓形時鐘的真實時間指針（時／分／秒）與外框「現在時間」圓點
  * @param {Date} [now=new Date()]
  */
 function updateScheduleClockNowDot(now = new Date()) {
@@ -1887,8 +1809,8 @@ function updateScheduleClockNowDot(now = new Date()) {
   if (!svg) return;
 
   const cx = 110;
-  const cy = 122;
-  const r = 68;
+  const cy = 110;
+  const r = 92;
   const h = now.getHours();
   const m = now.getMinutes();
   const s = now.getSeconds();

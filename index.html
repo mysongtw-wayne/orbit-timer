@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261202-2">
+  <link rel="stylesheet" href="./styles.css?v=20261202-3">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -129,7 +129,7 @@
         <div class="schedule-detail-card" id="scheduleDetailCard">
           <div class="schedule-detail-content" id="scheduleDetailContent" hidden>
             <div class="schedule-clock-wrap">
-              <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="0 0 220 230" role="img" aria-label="簡約桌上型鬧鐘任務時段圖"></svg>
+              <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="0 0 220 220" role="img" aria-label="12 小時制任務時段時鐘"></svg>
             </div>
 
             <div class="schedule-detail-info" id="scheduleDetailView">
@@ -183,16 +183,11 @@
 
           <div class="schedule-detail-empty" id="scheduleDetailEmpty">
             <div class="schedule-detail-empty__clock" aria-hidden="true">
-              <svg viewBox="0 0 120 126" fill="none">
-                <path d="M27 30 A13 13 0 0 1 46 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
-                <path d="M93 30 A13 13 0 0 0 74 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
-                <line x1="60" y1="16" x2="60" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
-                <line x1="36" y1="103" x2="29" y2="114" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
-                <line x1="84" y1="103" x2="91" y2="114" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
-                <circle cx="60" cy="64" r="42" stroke="currentColor" stroke-width="2.2" opacity="0.32"/>
-                <line x1="60" y1="64" x2="60" y2="38" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
-                <line x1="60" y1="64" x2="78" y2="64" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
-                <circle cx="60" cy="64" r="3.5" fill="currentColor" opacity="0.5"/>
+              <svg viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="46" stroke="currentColor" stroke-width="2.2" opacity="0.32"/>
+                <line x1="60" y1="60" x2="60" y2="32" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+                <line x1="60" y1="60" x2="80" y2="60" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+                <circle cx="60" cy="60" r="3.5" fill="currentColor" opacity="0.5"/>
               </svg>
             </div>
             <h2 class="schedule-detail-empty__title" id="scheduleEmptyTitle">尚無排定行程</h2>
@@ -345,7 +340,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=20261202-2" defer></script>
-  <script src="./app.js?v=20261202-2" defer></script>
+  <script src="./gcal.js?v=20261202-3" defer></script>
+  <script src="./app.js?v=20261202-3" defer></script>
 </body>
 </html>

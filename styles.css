@@ -2110,7 +2110,7 @@ body {
   padding: 10px 8px 20px;
   display: grid;
   grid-template-columns: auto minmax(268px, 356px);
-  align-items: start;
+  align-items: stretch;
   justify-content: center;
   gap: clamp(24px, 3.6vw, 48px);
 }
@@ -2458,23 +2458,23 @@ body {
   box-shadow: 0 2px 8px rgba(244, 63, 94, 0.45);
 }
 
-/* 右側詳情卡（捲動長條時間軸時黏著於視窗頂部） */
+/* 右側詳情卡（頂緣與 06:00 切齊，底緣與 00:00 時間條切齊） */
 .schedule-detail-col {
-  position: sticky;
-  top: 76px;
+  position: relative;
   z-index: 4;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .schedule-detail-card {
   --detail-color: var(--accent-start);
   position: relative;
+  flex: 1;
   width: 100%;
   min-height: 0;
-  padding: 7px 7px 9px;
+  padding: 10px 8px 12px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1.5px solid var(--border-strong);
@@ -2483,8 +2483,8 @@ body {
   -webkit-backdrop-filter: blur(22px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
+  justify-content: flex-start;
+  overflow: clip;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
@@ -2502,12 +2502,13 @@ body {
 }
 
 .schedule-detail-content {
-  position: relative;
+  position: sticky;
+  top: 84px;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .schedule-detail-content[hidden],
@@ -2613,22 +2614,24 @@ body {
 }
 
 .schedule-clock__label {
-  fill: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
+  fill: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;
+  opacity: 0.78;
   paint-order: stroke;
-  stroke: color-mix(in srgb, var(--surface-strong) 78%, transparent);
-  stroke-width: 2.2px;
+  stroke: color-mix(in srgb, var(--surface-strong) 88%, transparent);
+  stroke-width: 3px;
   stroke-linejoin: round;
 }
 
 .schedule-clock__label--active {
   fill: var(--text-primary);
-  font-size: 11px;
+  font-size: 15.5px;
   font-weight: 800;
+  opacity: 1;
 }
 
 .alarm-clock__hand {
