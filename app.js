@@ -204,8 +204,11 @@ const dom = {
   scheduleStage: /** @type {HTMLElement} */ (document.getElementById('scheduleStage')),
   scheduleConnectorSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleConnectorSvg')),
   scheduleDateLabel: /** @type {HTMLElement} */ (document.getElementById('scheduleDateLabel')),
+  schedulePrevWeekBtn: /** @type {HTMLButtonElement} */ (document.getElementById('schedulePrevWeekBtn')),
   schedulePrevDayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('schedulePrevDayBtn')),
+  scheduleTodayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleTodayBtn')),
   scheduleNextDayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNextDayBtn')),
+  scheduleNextWeekBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNextWeekBtn')),
   scheduleTaskCounter: /** @type {HTMLElement} */ (document.getElementById('scheduleTaskCounter')),
   scheduleAxis: /** @type {HTMLElement} */ (document.getElementById('scheduleAxis')),
   scheduleBar: /** @type {HTMLElement} */ (document.getElementById('scheduleBar')),
@@ -3018,15 +3021,9 @@ function bindEvents() {
     }
   });
 
-  // 日期左右箭頭切換上一日／下一日
-  const shiftSelectedDate = (/** @type {number} */ deltaDays) => {
-    const base = new Date(`${state.selectedDate}T12:00:00`);
-    if (Number.isNaN(base.getTime())) return;
-    base.setDate(base.getDate() + deltaDays);
-    const y = base.getFullYear();
-    const m = String(base.getMonth() + 1).padStart(2, '0');
-    const d = String(base.getDate()).padStart(2, '0');
-    state.selectedDate = `${y}-${m}-${d}`;
+  // 日期切換按鈕（前一週／昨日／Today／明日／下一週）
+  const applySelectedDate = (/** @type {string} */ nextDateStr) => {
+    state.selectedDate = nextDateStr;
     if (dom.gcalDateInput) dom.gcalDateInput.value = state.selectedDate;
     exitScheduleInlineEdit();
     state.tasks = loadCachedTasksForDate(state.selectedDate);
@@ -3038,8 +3035,21 @@ function bindEvents() {
     }
   };
 
+  const shiftSelectedDate = (/** @type {number} */ deltaDays) => {
+    const base = new Date(`${state.selectedDate}T12:00:00`);
+    if (Number.isNaN(base.getTime())) return;
+    base.setDate(base.getDate() + deltaDays);
+    const y = base.getFullYear();
+    const m = String(base.getMonth() + 1).padStart(2, '0');
+    const d = String(base.getDate()).padStart(2, '0');
+    applySelectedDate(`${y}-${m}-${d}`);
+  };
+
+  dom.schedulePrevWeekBtn.addEventListener('click', () => shiftSelectedDate(-7));
   dom.schedulePrevDayBtn.addEventListener('click', () => shiftSelectedDate(-1));
+  dom.scheduleTodayBtn.addEventListener('click', () => applySelectedDate(getTodayDateStr()));
   dom.scheduleNextDayBtn.addEventListener('click', () => shiftSelectedDate(1));
+  dom.scheduleNextWeekBtn.addEventListener('click', () => shiftSelectedDate(7));
 
   // 一日行程詳情卡操作按鈕
   dom.scheduleToggleDoneBtn.addEventListener('click', () => {

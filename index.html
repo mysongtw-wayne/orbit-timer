@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261202-8">
+  <link rel="stylesheet" href="./styles.css?v=20261202-9">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -111,18 +111,11 @@
             <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
           </div>
           <div class="schedule-date-nav" role="group" aria-label="切換日期">
-            <button type="button" class="schedule-date-nav__btn" id="schedulePrevDayBtn" title="前一天" aria-label="前一天">
-              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 18 9 12 15 6"></polyline>
-              </svg>
-              <span>前一天</span>
-            </button>
-            <button type="button" class="schedule-date-nav__btn" id="scheduleNextDayBtn" title="後一天" aria-label="後一天">
-              <span>後一天</span>
-              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </button>
+            <button type="button" class="schedule-date-nav__btn" id="schedulePrevWeekBtn" title="前一週" aria-label="前一週">前一週</button>
+            <button type="button" class="schedule-date-nav__btn" id="schedulePrevDayBtn" title="昨日" aria-label="昨日">昨日</button>
+            <button type="button" class="schedule-date-nav__btn schedule-date-nav__btn--today" id="scheduleTodayBtn" title="回到今天" aria-label="回到今天">Today</button>
+            <button type="button" class="schedule-date-nav__btn" id="scheduleNextDayBtn" title="明日" aria-label="明日">明日</button>
+            <button type="button" class="schedule-date-nav__btn" id="scheduleNextWeekBtn" title="下一週" aria-label="下一週">下一週</button>
           </div>
         </div>
 
@@ -205,7 +198,7 @@
       </aside>
     </section>
 
-    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.8</footer>
+    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.9</footer>
   </main>
 
   <!-- 新增／編輯待辦事項 Dialog -->
@@ -349,7 +342,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=20261202-8" defer></script>
-  <script src="./app.js?v=20261202-8" defer></script>
+  <script src="./gcal.js?v=20261202-9" defer></script>
+  <script src="./app.js?v=20261202-9" defer></script>
 </body>
 </html>
