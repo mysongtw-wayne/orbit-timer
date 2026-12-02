@@ -202,6 +202,7 @@ const dom = {
   scheduleConnectorSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleConnectorSvg')),
   scheduleDateLabel: /** @type {HTMLElement} */ (document.getElementById('scheduleDateLabel')),
   scheduleTaskCounter: /** @type {HTMLElement} */ (document.getElementById('scheduleTaskCounter')),
+  scheduleAxis: /** @type {HTMLElement} */ (document.getElementById('scheduleAxis')),
   scheduleBar: /** @type {HTMLElement} */ (document.getElementById('scheduleBar')),
   scheduleGridlines: /** @type {HTMLElement} */ (document.getElementById('scheduleGridlines')),
   scheduleBlocks: /** @type {HTMLElement} */ (document.getElementById('scheduleBlocks')),
@@ -1448,9 +1449,26 @@ function formatMinutesHuman(totalMinutes) {
 }
 
 /**
- * 建立垂直時間條內的整點輔助格線 (07:00 – 23:00)
+ * 建立垂直時間軸的每小時數字（06:00–00:00，6/12/18/00 較大）與整點輔助格線
  */
 function buildScheduleGridlines() {
+  if (dom.scheduleAxis) {
+    dom.scheduleAxis.innerHTML = '';
+    for (let hour = 6; hour <= 24; hour++) {
+      const mins = hour * 60;
+      const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+      const isMajor = hour === 6 || hour === 12 || hour === 18 || hour === 24;
+      const label = document.createElement('span');
+      label.className = isMajor
+        ? 'schedule-axis__label schedule-axis__label--major'
+        : 'schedule-axis__label schedule-axis__label--minor';
+      label.style.setProperty('--pos', `${pct}%`);
+      const displayHour = hour === 24 ? '00' : String(hour).padStart(2, '0');
+      label.textContent = `${displayHour}:00`;
+      dom.scheduleAxis.appendChild(label);
+    }
+  }
+
   if (!dom.scheduleGridlines) return;
   dom.scheduleGridlines.innerHTML = '';
   for (let hour = 7; hour <= 23; hour++) {
@@ -2209,6 +2227,208 @@ function renderScheduleConnector() {
 }
 
 /**
+ * 時間條色塊拖曳調整時間狀態
+ * @type {{
+ *   taskId: string,
+ *   mode: 'move' | 'resize-top' | 'resize-bottom',
+ *   pointerId: number,
+ *   blockEl: HTMLElement,
+ *   barHeight: number,
+ *   startY: number,
+ *   origStartMin: number,
+ *   origEndMin: number,
+ *   origStartTime: string,
+ *   origEndTime: string,
+ *   origMinutes: number,
+ *   lastStartMin: number,
+ *   lastEndMin: number,
+ *   moved: boolean
+ * } | null}
+ */
+let scheduleDragState = null;
+
+/**
+ * 開始拖曳時間條色塊（整體移動或拉動上／下緣縮放）
+ * @param {PointerEvent} event
+ * @param {OrbitTask} task
+ * @param {HTMLElement} blockEl
+ * @param {'move' | 'resize-top' | 'resize-bottom'} mode
+ * @param {number} startMin
+ * @param {number} endMin
+ */
+function startScheduleBlockDrag(event, task, blockEl, mode, startMin, endMin) {
+  if (event.button !== 0 && event.pointerType === 'mouse') return;
+  event.stopPropagation();
+
+  const barRect = dom.scheduleBar.getBoundingClientRect();
+  if (barRect.height <= 0) return;
+
+  scheduleDragState = {
+    taskId: task.id,
+    mode,
+    pointerId: event.pointerId,
+    blockEl,
+    barHeight: barRect.height,
+    startY: event.clientY,
+    origStartMin: startMin,
+    origEndMin: endMin,
+    origStartTime: task.startTime,
+    origEndTime: task.endTime,
+    origMinutes: task.minutes,
+    lastStartMin: startMin,
+    lastEndMin: endMin,
+    moved: false,
+  };
+
+  try {
+    blockEl.setPointerCapture(event.pointerId);
+  } catch {
+    // 忽略
+  }
+
+  window.addEventListener('pointermove', onScheduleBlockDragMove);
+  window.addEventListener('pointerup', onScheduleBlockDragEnd);
+  window.addEventListener('pointercancel', onScheduleBlockDragEnd);
+}
+
+/**
+ * @param {PointerEvent} event
+ */
+function onScheduleBlockDragMove(event) {
+  if (!scheduleDragState || event.pointerId !== scheduleDragState.pointerId) return;
+
+  const dy = event.clientY - scheduleDragState.startY;
+  if (!scheduleDragState.moved && Math.abs(dy) < 4) return;
+
+  const task = state.tasks.find((t) => t.id === scheduleDragState?.taskId);
+  if (!task) return;
+
+  if (!scheduleDragState.moved) {
+    scheduleDragState.moved = true;
+    scheduleDragState.blockEl.classList.add('is-dragging');
+    exitScheduleInlineEdit();
+    if (state.selectedScheduleTaskId !== task.id) {
+      state.selectedScheduleTaskId = task.id;
+      dom.scheduleBlocks.querySelectorAll('.schedule-block.is-selected').forEach((el) => {
+        el.classList.remove('is-selected');
+        el.setAttribute('aria-selected', 'false');
+      });
+      scheduleDragState.blockEl.classList.add('is-selected');
+      scheduleDragState.blockEl.setAttribute('aria-selected', 'true');
+    }
+  }
+
+  const rawDeltaMin = (dy / scheduleDragState.barHeight) * SCHEDULE_SPAN_MIN;
+  const snappedDelta = Math.round(rawDeltaMin / 15) * 15;
+
+  let nextStart = scheduleDragState.origStartMin;
+  let nextEnd = scheduleDragState.origEndMin;
+  const origDur = Math.max(15, scheduleDragState.origEndMin - scheduleDragState.origStartMin);
+
+  if (scheduleDragState.mode === 'move') {
+    nextStart = Math.max(
+      SCHEDULE_START_MIN,
+      Math.min(SCHEDULE_END_MIN - origDur, scheduleDragState.origStartMin + snappedDelta)
+    );
+    nextEnd = nextStart + origDur;
+  } else if (scheduleDragState.mode === 'resize-top') {
+    nextStart = Math.max(
+      SCHEDULE_START_MIN,
+      Math.min(scheduleDragState.origEndMin - 15, scheduleDragState.origStartMin + snappedDelta)
+    );
+  } else {
+    nextEnd = Math.min(
+      SCHEDULE_END_MIN,
+      Math.max(scheduleDragState.origStartMin + 15, scheduleDragState.origEndMin + snappedDelta)
+    );
+  }
+
+  if (nextStart === scheduleDragState.lastStartMin && nextEnd === scheduleDragState.lastEndMin) {
+    return;
+  }
+
+  scheduleDragState.lastStartMin = nextStart;
+  scheduleDragState.lastEndMin = nextEnd;
+
+  task.startTime = minutesToTimeStr(nextStart);
+  task.endTime = minutesToTimeStr(nextEnd);
+  task.minutes = Math.max(15, nextEnd - nextStart);
+
+  const topPct = ((nextStart - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+  const heightPct = Math.max(1.3, ((nextEnd - nextStart) / SCHEDULE_SPAN_MIN) * 100);
+  scheduleDragState.blockEl.style.top = `calc(${topPct}% + 1px)`;
+  scheduleDragState.blockEl.style.height = `calc(${heightPct}% - 2px)`;
+
+  renderScheduleDetail(task);
+  renderScheduleConnector();
+}
+
+/**
+ * @param {PointerEvent} event
+ */
+async function onScheduleBlockDragEnd(event) {
+  if (!scheduleDragState || event.pointerId !== scheduleDragState.pointerId) return;
+
+  const drag = scheduleDragState;
+  scheduleDragState = null;
+
+  window.removeEventListener('pointermove', onScheduleBlockDragMove);
+  window.removeEventListener('pointerup', onScheduleBlockDragEnd);
+  window.removeEventListener('pointercancel', onScheduleBlockDragEnd);
+
+  drag.blockEl.classList.remove('is-dragging');
+  try {
+    if (drag.blockEl.hasPointerCapture(event.pointerId)) {
+      drag.blockEl.releasePointerCapture(event.pointerId);
+    }
+  } catch {
+    // 忽略
+  }
+
+  const task = state.tasks.find((t) => t.id === drag.taskId);
+  if (!task) return;
+
+  if (!drag.moved) {
+    if (state.selectedScheduleTaskId !== task.id) {
+      exitScheduleInlineEdit();
+      state.selectedScheduleTaskId = task.id;
+      renderScheduleView();
+    }
+    return;
+  }
+
+  const changed =
+    task.startTime !== drag.origStartTime || task.endTime !== drag.origEndTime;
+  renderScheduleView();
+
+  if (!changed) return;
+
+  const isConnected = Boolean(gcal?.isConnected());
+  const isDemoTask = task.id.startsWith('demo-');
+
+  if (isConnected && !isDemoTask) {
+    try {
+      await gcal.updateEvent(task.gcalEventId, {
+        title: task.title,
+        dateStr: state.selectedDate,
+        startTime: task.startTime,
+        endTime: task.endTime,
+        description: task.description || '',
+      });
+      showToast(`已調整並同步「${task.title}」至 ${task.startTime}–${task.endTime}`);
+    } catch (/** @type {any} */ err) {
+      task.startTime = drag.origStartTime;
+      task.endTime = drag.origEndTime;
+      task.minutes = drag.origMinutes;
+      renderScheduleView();
+      showToast(`同步失敗，已還原時段：${err?.message || '未知錯誤'}`);
+    }
+  } else {
+    showToast(`已調整「${task.title}」至 ${task.startTime}–${task.endTime}`);
+  }
+}
+
+/**
  * 渲染一日行程垂直時間軸與右側詳情卡
  */
 function renderScheduleView() {
@@ -2262,47 +2482,61 @@ function renderScheduleView() {
     const widthPct = 100 / colCount;
     const leftPct = col * widthPct;
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
+    const btn = document.createElement('div');
     btn.className = 'schedule-block';
     btn.setAttribute('role', 'option');
+    btn.tabIndex = 0;
     const isSelected = task.id === state.selectedScheduleTaskId;
     btn.setAttribute('aria-selected', String(isSelected));
+    btn.setAttribute('aria-label', `${task.title} ${task.startTime} 至 ${task.endTime}`);
     btn.dataset.taskId = task.id;
     btn.style.setProperty('--task-color', task.color);
     btn.style.setProperty('--block-ink', getContrastInkColor(task.color));
-    btn.style.top = `calc(${topPct}% + 2px)`;
-    btn.style.height = `calc(${heightPct}% - 4px)`;
+    btn.style.top = `calc(${topPct}% + 1px)`;
+    btn.style.height = `calc(${heightPct}% - 2px)`;
     btn.style.left = `calc(${leftPct}% + 4px)`;
     btn.style.width = `calc(${widthPct}% - 8px)`;
 
     if (isSelected) btn.classList.add('is-selected');
     if (task.done) btn.classList.add('is-done');
     if (isTaskOngoing(task)) btn.classList.add('is-ongoing');
-    if (spanMin < 45) {
+    if (spanMin < 25) {
       btn.classList.add('is-tiny');
-    } else if (spanMin < 85) {
-      btn.classList.add('is-compact');
+    } else if (spanMin >= 60) {
+      btn.classList.add('is-tall');
     }
 
-    const startEl = document.createElement('span');
-    startEl.className = 'schedule-block__time schedule-block__time--start';
-    startEl.textContent = task.startTime;
+    const topHandle = document.createElement('div');
+    topHandle.className = 'schedule-block__handle schedule-block__handle--top';
+    topHandle.title = '上下拉動調整開始時間';
+    topHandle.addEventListener('pointerdown', (e) =>
+      startScheduleBlockDrag(e, task, btn, 'resize-top', startMin, endMin)
+    );
 
     const titleEl = document.createElement('span');
     titleEl.className = 'schedule-block__title';
     titleEl.textContent = task.title;
 
-    const endEl = document.createElement('span');
-    endEl.className = 'schedule-block__time schedule-block__time--end';
-    endEl.textContent = task.endTime;
+    const bottomHandle = document.createElement('div');
+    bottomHandle.className = 'schedule-block__handle schedule-block__handle--bottom';
+    bottomHandle.title = '上下拉動調整結束時間';
+    bottomHandle.addEventListener('pointerdown', (e) =>
+      startScheduleBlockDrag(e, task, btn, 'resize-bottom', startMin, endMin)
+    );
 
-    btn.append(startEl, titleEl, endEl);
-    btn.addEventListener('click', () => {
-      if (state.selectedScheduleTaskId === task.id) return;
-      exitScheduleInlineEdit();
-      state.selectedScheduleTaskId = task.id;
-      renderScheduleView();
+    btn.append(topHandle, titleEl, bottomHandle);
+    btn.addEventListener('pointerdown', (e) =>
+      startScheduleBlockDrag(e, task, btn, 'move', startMin, endMin)
+    );
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (state.selectedScheduleTaskId !== task.id) {
+          exitScheduleInlineEdit();
+          state.selectedScheduleTaskId = task.id;
+          renderScheduleView();
+        }
+      }
     });
 
     dom.scheduleBlocks.appendChild(btn);
@@ -2777,10 +3011,17 @@ function bindEvents() {
     }
   });
 
-  // 視窗縮放時重新計算連線座標
+  // 視窗縮放或捲動時重新計算連線座標
   window.addEventListener('resize', () => {
     window.requestAnimationFrame(renderScheduleConnector);
   });
+  window.addEventListener(
+    'scroll',
+    () => {
+      window.requestAnimationFrame(renderScheduleConnector);
+    },
+    { passive: true }
+  );
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && gcal?.isConnected()) {

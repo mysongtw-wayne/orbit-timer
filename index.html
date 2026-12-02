@@ -91,12 +91,7 @@
       <!-- 左側：垂直時間軸 (06:00 – 00:00) -->
       <div class="schedule-timeline-col">
         <div class="schedule-timeline-wrap">
-          <div class="schedule-axis" aria-hidden="true">
-            <span class="schedule-axis__label" style="--pos: 0%">06:00</span>
-            <span class="schedule-axis__label" style="--pos: 33.3333%">12:00</span>
-            <span class="schedule-axis__label" style="--pos: 66.6667%">18:00</span>
-            <span class="schedule-axis__label" style="--pos: 100%">00:00</span>
-          </div>
+          <div class="schedule-axis" id="scheduleAxis" aria-hidden="true"></div>
 
           <div class="schedule-bar" id="scheduleBar" role="listbox" aria-label="06:00 至 00:00 行程時間條">
             <div class="schedule-gridlines" id="scheduleGridlines" aria-hidden="true"></div>

@@ -2174,14 +2174,15 @@ body {
 
 .schedule-timeline-wrap {
   display: grid;
-  grid-template-columns: 52px 142px;
+  grid-template-columns: 54px 168px;
   gap: 12px;
   align-items: stretch;
 }
 
+/* 18 小時 × 58px/hr = 1044px，確保半小時 (29px) 任務名稱可單行完整顯示 */
 .schedule-axis {
   position: relative;
-  height: clamp(500px, 68dvh, 660px);
+  height: 1044px;
 }
 
 .schedule-axis__label {
@@ -2190,16 +2191,27 @@ body {
   top: var(--pos);
   transform: translateY(-50%);
   font-family: var(--font-mono);
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-secondary);
   letter-spacing: -0.02em;
   user-select: none;
+  line-height: 1;
+}
+
+.schedule-axis__label--major {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.schedule-axis__label--minor {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.85;
 }
 
 .schedule-bar {
   position: relative;
-  height: clamp(500px, 68dvh, 660px);
+  height: 1044px;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1.5px solid var(--border-strong);
@@ -2240,9 +2252,9 @@ body {
   appearance: none;
   position: absolute;
   margin: 0;
-  padding: 5px 8px;
+  padding: 2px 10px;
   border: 1px solid color-mix(in srgb, #ffffff 34%, var(--task-color));
-  border-radius: 9px;
+  border-radius: 8px;
   background: linear-gradient(
     165deg,
     color-mix(in srgb, var(--task-color) 92%, #ffffff 8%),
@@ -2250,21 +2262,31 @@ body {
   );
   color: var(--block-ink);
   font: inherit;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 2px;
+  justify-content: center;
   overflow: hidden;
   text-align: center;
   box-shadow: 0 3px 12px color-mix(in srgb, var(--task-color) 24%, transparent);
-  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+  transition: box-shadow 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
 }
 
 .schedule-block:hover {
   filter: brightness(1.06);
   z-index: 3;
+}
+
+.schedule-block.is-dragging {
+  cursor: grabbing;
+  z-index: 8;
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.9),
+    0 12px 30px color-mix(in srgb, var(--task-color) 55%, transparent);
+  transition: none;
 }
 
 .schedule-block:focus-visible {
@@ -2297,49 +2319,67 @@ body {
   text-decoration: line-through;
 }
 
-.schedule-block__time {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.1;
-  opacity: 0.88;
-  white-space: nowrap;
-}
-
 .schedule-block__title {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
   line-height: 1.2;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.schedule-block.is-tall .schedule-block__title {
+  white-space: normal;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  margin: auto 0;
-}
-
-.schedule-block.is-compact {
-  padding: 3px 6px;
-  justify-content: center;
-}
-
-.schedule-block.is-compact .schedule-block__time--end {
-  display: none;
 }
 
 .schedule-block.is-tiny {
-  padding: 2px 5px;
-  justify-content: center;
-}
-
-.schedule-block.is-tiny .schedule-block__time {
-  display: none;
+  padding: 1px 6px;
 }
 
 .schedule-block.is-tiny .schedule-block__title {
-  font-size: 0.76rem;
-  -webkit-line-clamp: 1;
+  font-size: 0.74rem;
+}
+
+/* 上下邊緣拖曳調整起訖時間手把 */
+.schedule-block__handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: ns-resize;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.schedule-block__handle::after {
+  content: "";
+  width: 24px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.schedule-block:hover .schedule-block__handle::after,
+.schedule-block.is-selected .schedule-block__handle::after,
+.schedule-block.is-dragging .schedule-block__handle::after {
+  opacity: 0.45;
+}
+
+.schedule-block__handle--top {
+  top: 0;
+}
+
+.schedule-block__handle--bottom {
+  bottom: 0;
 }
 
 /* 目前時刻指示線 */
@@ -2371,9 +2411,10 @@ body {
   box-shadow: 0 2px 8px rgba(244, 63, 94, 0.45);
 }
 
-/* 右側詳情卡 */
+/* 右側詳情卡（捲動長條時間軸時黏著於視窗頂部） */
 .schedule-detail-col {
-  position: relative;
+  position: sticky;
+  top: 76px;
   z-index: 4;
   width: 100%;
   display: flex;
@@ -2858,13 +2899,13 @@ body {
   }
 
   .schedule-timeline-wrap {
-    grid-template-columns: 46px 124px;
+    grid-template-columns: 48px 146px;
     gap: 10px;
   }
 
   .schedule-axis,
   .schedule-bar {
-    height: clamp(320px, 70dvh, 560px);
+    height: 972px;
   }
 
   .schedule-detail-card {
@@ -2909,31 +2950,29 @@ body {
   }
 
   .schedule-timeline-wrap {
-    grid-template-columns: 44px 120px;
+    grid-template-columns: 46px 136px;
     gap: 8px;
   }
 
   .schedule-axis,
   .schedule-bar {
-    height: clamp(220px, calc(100dvh - 118px), 360px);
+    height: 900px;
   }
 
-  .schedule-axis__label {
-    font-size: 0.74rem;
+  .schedule-axis__label--major {
+    font-size: 0.84rem;
+  }
+
+  .schedule-axis__label--minor {
+    font-size: 0.66rem;
   }
 
   .schedule-block {
-    padding: 2px 6px;
-    justify-content: center;
+    padding: 1px 6px;
   }
 
   .schedule-block__title {
-    font-size: 0.75rem;
-    -webkit-line-clamp: 1;
-  }
-
-  .schedule-block__time {
-    display: none;
+    font-size: 0.76rem;
   }
 
   .schedule-detail-card {
@@ -3007,14 +3046,19 @@ body {
     width: 100%;
   }
 
+  .schedule-detail-col {
+    position: relative;
+    top: auto;
+  }
+
   .schedule-timeline-wrap {
-    grid-template-columns: 50px 140px;
+    grid-template-columns: 50px 168px;
     gap: 10px;
   }
 
   .schedule-axis,
   .schedule-bar {
-    height: 440px;
+    height: 972px;
   }
 
   .schedule-detail-card {
