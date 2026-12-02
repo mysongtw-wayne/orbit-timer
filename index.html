@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261202-3">
+  <link rel="stylesheet" href="./styles.css?v=20261202-4">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -128,19 +128,18 @@
 
         <div class="schedule-detail-card" id="scheduleDetailCard">
           <div class="schedule-detail-content" id="scheduleDetailContent" hidden>
-            <div class="schedule-clock-wrap">
-              <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="0 0 220 220" role="img" aria-label="12 小時制任務時段時鐘"></svg>
-            </div>
-
             <div class="schedule-detail-info" id="scheduleDetailView">
               <div class="schedule-detail-badges" id="scheduleDetailBadges"></div>
               <button type="button" class="schedule-detail-title-btn" id="scheduleDetailTitleBtn" title="點擊編輯任務名稱">
                 <h2 class="schedule-detail-title" id="scheduleDetailTitle">任務名稱</h2>
               </button>
+              <div class="schedule-detail-remaining" id="scheduleDetailRemaining" aria-live="off"></div>
+              <div class="schedule-clock-wrap">
+                <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="0 0 220 220" role="img" aria-label="12 小時制任務時段時鐘"></svg>
+              </div>
               <button type="button" class="schedule-detail-time-btn" id="scheduleDetailTimeBtn" title="點擊編輯時間區間">
                 <span class="schedule-detail-time" id="scheduleDetailTime">06:00 – 09:00 · 3 小時</span>
               </button>
-              <div class="schedule-detail-remaining" id="scheduleDetailRemaining" aria-live="off"></div>
               <button type="button" class="schedule-note-box" id="scheduleNoteBtn" title="點擊編輯任務內容與備註">
                 <span class="schedule-note-box__text" id="scheduleNoteText">點擊新增任務內容或備註…</span>
                 <svg class="schedule-note-box__icon icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -340,7 +339,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=20261202-3" defer></script>
-  <script src="./app.js?v=20261202-3" defer></script>
+  <script src="./gcal.js?v=20261202-4" defer></script>
+  <script src="./app.js?v=20261202-4" defer></script>
 </body>
 </html>
