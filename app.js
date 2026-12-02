@@ -47,6 +47,7 @@
 
 const STORAGE_KEYS = {
   taskMeta: 'orbit-gcal-task-meta-v1',
+  taskCache: 'orbit-gcal-task-cache-v1',
   prefs: 'orbit-timer-prefs-v1',
   colorScheme: 'orbit-color-scheme',
 };
@@ -1186,6 +1187,54 @@ function persistTaskMeta() {
   }
 }
 
+/**
+ * 讀取指定日期的本機快取行程（重開或離線時秒開顯示）
+ * @param {string} dateStr
+ * @returns {OrbitTask[]}
+ */
+function loadCachedTasksForDate(dateStr) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.taskCache);
+    if (!raw) return [];
+    const map = JSON.parse(raw);
+    const list = Array.isArray(map?.[dateStr]) ? map[dateStr] : [];
+    return list.map((/** @type {OrbitTask} */ t) => {
+      const savedMeta = taskMetaMap[t.gcalEventId];
+      return {
+        ...t,
+        done: savedMeta ? savedMeta.done : Boolean(t.done),
+        color: savedMeta ? savedMeta.color : t.color,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 儲存指定日期的行程至本機快取（最多保留近 14 天）
+ * @param {string} dateStr
+ * @param {OrbitTask[]} tasks
+ */
+function saveCachedTasksForDate(dateStr, tasks) {
+  if (tasks.some((t) => t.id.startsWith('demo-'))) return;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.taskCache);
+    /** @type {Record<string, OrbitTask[]>} */
+    const map = raw ? JSON.parse(raw) : {};
+    map[dateStr] = tasks;
+
+    const keys = Object.keys(map).sort();
+    while (keys.length > 14) {
+      const oldest = keys.shift();
+      if (oldest) delete map[oldest];
+    }
+    localStorage.setItem(STORAGE_KEYS.taskCache, JSON.stringify(map));
+  } catch {
+    // 忽略
+  }
+}
+
 function persistPrefs() {
   try {
     localStorage.setItem(
@@ -2001,6 +2050,7 @@ async function saveScheduleInlineEdit() {
   task.description = description;
 
   exitScheduleInlineEdit();
+  saveCachedTasksForDate(state.selectedDate, state.tasks);
   renderTasks();
   updateClockDisplay();
 
@@ -2333,6 +2383,7 @@ async function onScheduleBlockDragEnd(event) {
         description: task.description || '',
       });
       showToast(`已調整並同步「${task.title}」至 ${task.startTime}–${task.endTime}`);
+      saveCachedTasksForDate(state.selectedDate, state.tasks);
     } catch (/** @type {any} */ err) {
       task.startTime = drag.origStartTime;
       task.endTime = drag.origEndTime;
@@ -2574,13 +2625,16 @@ function openTaskDialog(editingTask) {
 
 function updateGcalUi() {
   const connected = Boolean(gcal?.isConnected());
+  const hasSession = Boolean(gcal?.hasSavedSession());
   dom.gcalStatusBtn.classList.toggle('is-connected', connected);
   dom.gcalStatusBtn.classList.toggle('is-syncing', state.gcalSyncing);
   dom.gcalStatusLabel.textContent = state.gcalSyncing
     ? '同步中...'
     : connected
       ? '日曆已同步'
-      : 'Google 日曆';
+      : hasSession
+        ? '點此續期同步'
+        : 'Google 日曆';
 
   if (dom.quickSyncBtn) {
     dom.quickSyncBtn.hidden = !connected;
@@ -2625,6 +2679,7 @@ async function pullFromGoogleCalendar(silent = false) {
     });
 
     state.tasks = syncedTasks;
+    saveCachedTasksForDate(state.selectedDate, syncedTasks);
     if (state.activeTaskId && !state.tasks.some((t) => t.id === state.activeTaskId)) {
       state.activeTaskId = null;
     }
@@ -2818,8 +2873,21 @@ function bindEvents() {
   dom.closeTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
   dom.cancelTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
 
-  // Google 日曆設定 Dialog
-  dom.gcalStatusBtn.addEventListener('click', openGcalDialog);
+  // Google 日曆設定 Dialog（若曾連結但權杖已到期，點一下直接一鍵續期）
+  dom.gcalStatusBtn.addEventListener('click', async () => {
+    if (!gcal?.isConnected() && gcal?.hasSavedSession()) {
+      const savedId = gcal.getClientId();
+      try {
+        await gcal.connect(savedId);
+        updateGcalUi();
+        await pullFromGoogleCalendar(false);
+        return;
+      } catch {
+        // 若使用者取消或失敗，開啟設定視窗
+      }
+    }
+    openGcalDialog();
+  });
   dom.closeGcalDialogBtn.addEventListener('click', () => dom.gcalDialog.close());
 
   dom.copyOriginBtn.addEventListener('click', async () => {
@@ -2920,11 +2988,12 @@ function bindEvents() {
     state.selectedDate = `${y}-${m}-${d}`;
     if (dom.gcalDateInput) dom.gcalDateInput.value = state.selectedDate;
     exitScheduleInlineEdit();
+    state.tasks = loadCachedTasksForDate(state.selectedDate);
+    state.selectedScheduleTaskId = null;
     updateGcalUi();
+    renderScheduleView();
     if (gcal?.isConnected()) {
       pullFromGoogleCalendar(false);
-    } else {
-      renderScheduleView();
     }
   };
 
@@ -2974,7 +3043,8 @@ function init() {
 
   // 支援以 ?demo=1 預覽範例行程（不影響正常 Google 日曆模式）
   const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('demo') === '1') {
+  const isDemo = urlParams.get('demo') === '1';
+  if (isDemo) {
     state.tasks = [
       { id: 'demo-1', gcalEventId: 'demo-1', title: '晨間深度工作', description: '完成核心規格確認與介面草圖整理', startTime: '06:00', endTime: '09:00', minutes: 180, color: '#fbbf24', done: false },
       { id: 'demo-2', gcalEventId: 'demo-2', title: '產品設計與會議', description: '與設計團隊對齊互動細節與排程', startTime: '09:00', endTime: '12:00', minutes: 180, color: '#34d399', done: false },
@@ -2982,6 +3052,9 @@ function init() {
       { id: 'demo-4', gcalEventId: 'demo-4', title: '閱讀與晚間整理', description: '整理今日筆記並規劃明日重點', startTime: '18:00', endTime: '00:00', minutes: 360, color: '#818cf8', done: false },
     ];
     state.selectedScheduleTaskId = 'demo-1';
+  } else {
+    // 優先載入當日本機快取，讓開啟畫面瞬間即可瀏覽行程
+    state.tasks = loadCachedTasksForDate(state.selectedDate);
   }
 
   dom.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
@@ -2990,10 +3063,36 @@ function init() {
   updateGcalUi();
   updateClockDisplay();
 
-  window.setInterval(updateClockDisplay, 100);
-  window.setInterval(() => {
-    if (gcal?.isConnected()) {
+  // 若已有未過期權杖則直接同步；若曾連結但剛過期則背景嘗試靜默續期
+  if (!isDemo && gcal) {
+    if (gcal.isConnected()) {
       pullFromGoogleCalendar(true);
+    } else if (gcal.hasSavedSession()) {
+      gcal.silentRefresh().then((ok) => {
+        updateGcalUi();
+        if (ok) {
+          pullFromGoogleCalendar(true);
+        }
+      });
+    }
+  }
+
+  window.setInterval(updateClockDisplay, 100);
+  // 每 3 分鐘同步一次；若距離權杖到期不足 12 分鐘（約第 48 分鐘）自動靜默續期，長駐整天免重登
+  window.setInterval(async () => {
+    if (isDemo || !gcal) return;
+    if (gcal.isConnected()) {
+      if (gcal.getRemainingMs() < 12 * 60 * 1000) {
+        await gcal.silentRefresh();
+        updateGcalUi();
+      }
+      pullFromGoogleCalendar(true);
+    } else if (gcal.hasSavedSession() && document.visibilityState === 'visible') {
+      const ok = await gcal.silentRefresh();
+      updateGcalUi();
+      if (ok) {
+        pullFromGoogleCalendar(true);
+      }
     }
   }, 180000);
 }

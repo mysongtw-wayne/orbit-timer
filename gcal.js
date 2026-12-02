@@ -7,6 +7,9 @@
 
 const GCAL_STORAGE = {
   clientId: 'orbit-gcal-client-id',
+  accessToken: 'orbit-gcal-access-token',
+  tokenExpiresAt: 'orbit-gcal-token-expires-at',
+  wasConnected: 'orbit-gcal-was-connected',
 };
 
 const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -41,6 +44,85 @@ class GoogleCalendarSync {
     this.tokenClient = null;
     /** @type {boolean} */
     this.gisLoaded = false;
+    /** @type {Promise<boolean> | null} */
+    this.refreshPromise = null;
+
+    this.restoreToken();
+  }
+
+  /**
+   * 從本機瀏覽器還原尚未過期的存取權杖
+   */
+  restoreToken() {
+    try {
+      const savedToken = localStorage.getItem(GCAL_STORAGE.accessToken);
+      const savedExp = Number(localStorage.getItem(GCAL_STORAGE.tokenExpiresAt) || '0');
+      if (savedToken && savedExp > Date.now() + 15000) {
+        this.accessToken = savedToken;
+        this.tokenExpiresAt = savedExp;
+      } else {
+        localStorage.removeItem(GCAL_STORAGE.accessToken);
+        localStorage.removeItem(GCAL_STORAGE.tokenExpiresAt);
+      }
+    } catch {
+      // 忽略本機儲存限制
+    }
+  }
+
+  /**
+   * 儲存存取權杖與過期時間至本機
+   * @param {string} token
+   * @param {number} expiresAt
+   */
+  persistToken(token, expiresAt) {
+    this.accessToken = token;
+    this.tokenExpiresAt = expiresAt;
+    try {
+      localStorage.setItem(GCAL_STORAGE.accessToken, token);
+      localStorage.setItem(GCAL_STORAGE.tokenExpiresAt, String(expiresAt));
+      localStorage.setItem(GCAL_STORAGE.wasConnected, '1');
+    } catch {
+      // 忽略
+    }
+  }
+
+  /**
+   * 清除本機存取權杖
+   * @param {boolean} [clearSessionFlag=false]
+   */
+  clearToken(clearSessionFlag = false) {
+    this.accessToken = null;
+    this.tokenExpiresAt = 0;
+    try {
+      localStorage.removeItem(GCAL_STORAGE.accessToken);
+      localStorage.removeItem(GCAL_STORAGE.tokenExpiresAt);
+      if (clearSessionFlag) {
+        localStorage.removeItem(GCAL_STORAGE.wasConnected);
+      }
+    } catch {
+      // 忽略
+    }
+  }
+
+  /**
+   * 是否曾成功連結且仍保有 Client ID（可用於背景靜默續期）
+   * @returns {boolean}
+   */
+  hasSavedSession() {
+    try {
+      return Boolean(this.getClientId()) && localStorage.getItem(GCAL_STORAGE.wasConnected) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 距離權杖過期剩餘毫秒數
+   * @returns {number}
+   */
+  getRemainingMs() {
+    if (!this.accessToken) return 0;
+    return Math.max(0, this.tokenExpiresAt - Date.now());
   }
 
   /**
@@ -140,17 +222,70 @@ class GoogleCalendarSync {
             reject(new Error(resp.error_description || resp.error));
             return;
           }
-          this.accessToken = resp.access_token;
           const expiresInSec = Number(resp.expires_in) || 3600;
-          this.tokenExpiresAt = Date.now() + expiresInSec * 1000;
+          this.persistToken(resp.access_token, Date.now() + expiresInSec * 1000);
           resolve();
         },
         error_callback: (/** @type {any} */ err) => {
           reject(new Error(err?.message || '使用者取消或授權失敗'));
         },
       });
-      this.tokenClient.requestAccessToken({ prompt: this.accessToken ? '' : 'consent' });
+      this.tokenClient.requestAccessToken({
+        prompt: this.hasSavedSession() || this.accessToken ? '' : 'consent',
+      });
     });
+  }
+
+  /**
+   * 嘗試背景靜默續期權杖（不跳出同意畫面，供長駐頁面與重開自動續期使用）
+   * @returns {Promise<boolean>}
+   */
+  async silentRefresh() {
+    if (this.refreshPromise) return this.refreshPromise;
+    const clientId = this.getClientId();
+    if (!clientId || !this.hasSavedSession()) return false;
+
+    this.refreshPromise = (async () => {
+      try {
+        await this.loadGisScript();
+        const googleObj = /** @type {any} */ (window).google;
+        if (!googleObj?.accounts?.oauth2) return false;
+
+        return await new Promise((resolve) => {
+          let settled = false;
+          const finish = (/** @type {boolean} */ ok) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            resolve(ok);
+          };
+
+          const timer = window.setTimeout(() => finish(false), 6000);
+
+          const client = googleObj.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: GCAL_SCOPE,
+            callback: (/** @type {any} */ resp) => {
+              if (resp.error || !resp.access_token) {
+                finish(false);
+                return;
+              }
+              const expiresInSec = Number(resp.expires_in) || 3600;
+              this.persistToken(resp.access_token, Date.now() + expiresInSec * 1000);
+              finish(true);
+            },
+            error_callback: () => finish(false),
+          });
+          client.requestAccessToken({ prompt: 'none' });
+        });
+      } catch {
+        return false;
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
   }
 
   /**
@@ -165,19 +300,21 @@ class GoogleCalendarSync {
         // 忽略撤銷錯誤
       }
     }
-    this.accessToken = null;
-    this.tokenExpiresAt = 0;
+    this.clearToken(true);
   }
 
   /**
-   * 封裝帶 Bearer Token 的 fetch 請求
+   * 封裝帶 Bearer Token 的 fetch 請求（若權杖過期自動先嘗試靜默續期）
    * @param {string} url
    * @param {RequestInit} [options]
    * @returns {Promise<any>}
    */
   async apiRequest(url, options = {}) {
+    if (!this.isConnected() && this.hasSavedSession()) {
+      await this.silentRefresh();
+    }
     if (!this.isConnected()) {
-      throw new Error('Google 日曆登入已逾時，請重新連結');
+      throw new Error('Google 日曆登入已逾時，請點右上角重新連結');
     }
     const res = await fetch(url, {
       ...options,
@@ -191,7 +328,7 @@ class GoogleCalendarSync {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 401) {
-        this.accessToken = null;
+        this.clearToken(false);
       }
       throw new Error(data?.error?.message || `Google Calendar API 錯誤 (${res.status})`);
     }
