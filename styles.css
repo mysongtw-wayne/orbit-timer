@@ -2150,12 +2150,53 @@ body {
 
 .schedule-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 6px 8px;
   width: 100%;
   padding: 0 2px;
+}
+
+.schedule-header__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.schedule-date-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.schedule-date-nav__btn {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(10px);
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.schedule-date-nav__btn:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.schedule-date-nav__btn:active {
+  transform: scale(0.92);
 }
 
 .schedule-header__date {
@@ -2427,7 +2468,7 @@ body {
   position: relative;
   width: 100%;
   min-height: 0;
-  padding: 18px 20px 18px;
+  padding: 7px 7px 9px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1.5px solid var(--border-strong);
@@ -2460,7 +2501,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .schedule-detail-content[hidden],
@@ -2469,8 +2510,8 @@ body {
 }
 
 .schedule-clock-wrap {
-  width: 174px;
-  height: 174px;
+  width: 210px;
+  height: 210px;
   display: grid;
   place-items: center;
 }
@@ -2909,12 +2950,12 @@ body {
   }
 
   .schedule-detail-card {
-    padding: 15px 16px;
+    padding: 6px 6px 8px;
   }
 
   .schedule-clock-wrap {
-    width: 154px;
-    height: 154px;
+    width: 186px;
+    height: 186px;
   }
 }
 
@@ -2976,16 +3017,16 @@ body {
   }
 
   .schedule-detail-card {
-    padding: 12px 14px;
+    padding: 5px 6px 7px;
   }
 
   .schedule-detail-content {
-    gap: 6px;
+    gap: 5px;
   }
 
   .schedule-clock-wrap {
-    width: 124px;
-    height: 124px;
+    width: 148px;
+    height: 148px;
   }
 
   .schedule-detail-title,

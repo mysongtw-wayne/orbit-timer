@@ -201,6 +201,8 @@ const dom = {
   scheduleStage: /** @type {HTMLElement} */ (document.getElementById('scheduleStage')),
   scheduleConnectorSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleConnectorSvg')),
   scheduleDateLabel: /** @type {HTMLElement} */ (document.getElementById('scheduleDateLabel')),
+  schedulePrevDayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('schedulePrevDayBtn')),
+  scheduleNextDayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNextDayBtn')),
   scheduleTaskCounter: /** @type {HTMLElement} */ (document.getElementById('scheduleTaskCounter')),
   scheduleAxis: /** @type {HTMLElement} */ (document.getElementById('scheduleAxis')),
   scheduleBar: /** @type {HTMLElement} */ (document.getElementById('scheduleBar')),
@@ -219,7 +221,6 @@ const dom = {
   scheduleDetailRemaining: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailRemaining')),
   scheduleNoteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteBtn')),
   scheduleNoteText: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteText')),
-  scheduleDetailSub: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailSub')),
   scheduleInlineForm: /** @type {HTMLFormElement} */ (document.getElementById('scheduleInlineForm')),
   scheduleInlineTitle: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineTitle')),
   scheduleInlineStart: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineStart')),
@@ -229,7 +230,6 @@ const dom = {
   scheduleInlineSaveBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineSaveBtn')),
   scheduleDetailActions: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailActions')),
   scheduleToggleDoneBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleToggleDoneBtn')),
-  scheduleEditTaskBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleEditTaskBtn')),
   scheduleDetailEmpty: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailEmpty')),
   scheduleEmptyTitle: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyTitle')),
   scheduleEmptyDesc: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyDesc')),
@@ -2142,21 +2142,16 @@ function renderScheduleDetail(task) {
     doneBadge.className = 'schedule-badge schedule-badge--done';
     doneBadge.textContent = '已完成';
     dom.scheduleDetailBadges.appendChild(doneBadge);
-    dom.scheduleDetailSub.textContent = '這項行程已標記完成。';
   } else if (ongoing) {
     const liveBadge = document.createElement('span');
     liveBadge.className = 'schedule-badge schedule-badge--ongoing';
     liveBadge.textContent = '進行中';
     dom.scheduleDetailBadges.appendChild(liveBadge);
-    dom.scheduleDetailSub.textContent = '目前正處於此時段，點擊上方內容可直接補充筆記。';
   } else if (overdue) {
     const overBadge = document.createElement('span');
     overBadge.className = 'schedule-badge schedule-badge--overdue';
     overBadge.textContent = '已逾時';
     dom.scheduleDetailBadges.appendChild(overBadge);
-    dom.scheduleDetailSub.textContent = '此時段已結束，別忘了回報完成狀態或調整時間。';
-  } else {
-    dom.scheduleDetailSub.textContent = '點擊左側不同色塊可切換檢視，點擊內容即可編輯。';
   }
 
   dom.scheduleDetailBadges.hidden = dom.scheduleDetailBadges.children.length === 0;
@@ -2992,15 +2987,32 @@ function bindEvents() {
     }
   });
 
+  // 日期左右箭頭切換上一日／下一日
+  const shiftSelectedDate = (/** @type {number} */ deltaDays) => {
+    const base = new Date(`${state.selectedDate}T12:00:00`);
+    if (Number.isNaN(base.getTime())) return;
+    base.setDate(base.getDate() + deltaDays);
+    const y = base.getFullYear();
+    const m = String(base.getMonth() + 1).padStart(2, '0');
+    const d = String(base.getDate()).padStart(2, '0');
+    state.selectedDate = `${y}-${m}-${d}`;
+    if (dom.gcalDateInput) dom.gcalDateInput.value = state.selectedDate;
+    exitScheduleInlineEdit();
+    updateGcalUi();
+    if (gcal?.isConnected()) {
+      pullFromGoogleCalendar(false);
+    } else {
+      renderScheduleView();
+    }
+  };
+
+  dom.schedulePrevDayBtn.addEventListener('click', () => shiftSelectedDate(-1));
+  dom.scheduleNextDayBtn.addEventListener('click', () => shiftSelectedDate(1));
+
   // 一日行程詳情卡操作按鈕
   dom.scheduleToggleDoneBtn.addEventListener('click', () => {
     if (!state.selectedScheduleTaskId) return;
     toggleTaskDone(state.selectedScheduleTaskId);
-  });
-
-  dom.scheduleEditTaskBtn.addEventListener('click', () => {
-    if (!state.selectedScheduleTaskId) return;
-    enterScheduleInlineEdit('desc');
   });
 
   dom.scheduleEmptyActionBtn.addEventListener('click', () => {

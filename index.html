@@ -106,7 +106,21 @@
       <!-- 右側：日期標題（與 06:00 頂緣切齊）與選中任務詳情卡 -->
       <aside class="schedule-detail-col" aria-label="選取行程詳情">
         <div class="schedule-header">
-          <div class="schedule-header__date" id="scheduleDateLabel">今日行程</div>
+          <div class="schedule-header__left">
+            <div class="schedule-header__date" id="scheduleDateLabel">今日行程</div>
+            <div class="schedule-date-nav" role="group" aria-label="切換日期">
+              <button type="button" class="schedule-date-nav__btn" id="schedulePrevDayBtn" title="上一日" aria-label="上一日">
+                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button type="button" class="schedule-date-nav__btn" id="scheduleNextDayBtn" title="下一日" aria-label="下一日">
+                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
           <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
         </div>
 
@@ -132,7 +146,6 @@
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
               </button>
-              <p class="schedule-detail-sub" id="scheduleDetailSub"></p>
             </div>
 
             <!-- 內嵌編輯表單（點擊任務框內容展開） -->
@@ -163,12 +176,6 @@
 
             <div class="schedule-detail-actions" id="scheduleDetailActions">
               <button type="button" class="ctrl-btn ctrl-btn--secondary" id="scheduleToggleDoneBtn">標記完成</button>
-              <button type="button" class="icon-btn" id="scheduleEditTaskBtn" title="編輯行程" aria-label="編輯行程">
-                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </button>
             </div>
           </div>
 
