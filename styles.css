@@ -2150,42 +2150,47 @@ body {
 
 .schedule-header {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+}
+
+.schedule-header__top {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 8px;
   width: 100%;
   padding: 0 2px;
 }
 
-.schedule-header__left {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .schedule-date-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
 }
 
 .schedule-date-nav__btn {
   appearance: none;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--border);
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
   transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
@@ -2196,7 +2201,7 @@ body {
 }
 
 .schedule-date-nav__btn:active {
-  transform: scale(0.92);
+  transform: scale(0.97);
 }
 
 .schedule-header__date {
@@ -2391,7 +2396,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  height: 7px;
+  height: 10px;
   cursor: ns-resize;
   z-index: 2;
   display: flex;
@@ -2401,18 +2406,19 @@ body {
 
 .schedule-block__handle::after {
   content: "";
-  width: 24px;
-  height: 2.5px;
+  width: 28px;
+  height: 3px;
   border-radius: 999px;
   background: currentColor;
-  opacity: 0;
-  transition: opacity 0.16s ease;
+  opacity: 0.25;
+  transition: opacity 0.16s ease, width 0.16s ease;
 }
 
 .schedule-block:hover .schedule-block__handle::after,
 .schedule-block.is-selected .schedule-block__handle::after,
 .schedule-block.is-dragging .schedule-block__handle::after {
-  opacity: 0.45;
+  opacity: 0.72;
+  width: 34px;
 }
 
 .schedule-block__handle--top {

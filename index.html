@@ -12,10 +12,10 @@
   <meta name="description" content="極簡現代質感的跨裝置網頁計時器，中央為多合一錶盤與日夜雙環時間分佈，支援 Google 日曆雙向同步。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Orbit Timer · 軌道計時器</title>
+  <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261202-2">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -106,22 +106,24 @@
       <!-- 右側：日期標題（與 06:00 頂緣切齊）與選中任務詳情卡 -->
       <aside class="schedule-detail-col" aria-label="選取行程詳情">
         <div class="schedule-header">
-          <div class="schedule-header__left">
+          <div class="schedule-header__top">
             <div class="schedule-header__date" id="scheduleDateLabel">今日行程</div>
-            <div class="schedule-date-nav" role="group" aria-label="切換日期">
-              <button type="button" class="schedule-date-nav__btn" id="schedulePrevDayBtn" title="上一日" aria-label="上一日">
-                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="15 18 9 12 15 6"></polyline>
-                </svg>
-              </button>
-              <button type="button" class="schedule-date-nav__btn" id="scheduleNextDayBtn" title="下一日" aria-label="下一日">
-                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="9 18 15 12 9 6"></polyline>
-                </svg>
-              </button>
-            </div>
+            <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
           </div>
-          <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
+          <div class="schedule-date-nav" role="group" aria-label="切換日期">
+            <button type="button" class="schedule-date-nav__btn" id="schedulePrevDayBtn" title="前一天" aria-label="前一天">
+              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+              <span>前一天</span>
+            </button>
+            <button type="button" class="schedule-date-nav__btn" id="scheduleNextDayBtn" title="後一天" aria-label="後一天">
+              <span>後一天</span>
+              <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="schedule-detail-card" id="scheduleDetailCard">
@@ -343,7 +345,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./gcal.js?v=20261202-2" defer></script>
+  <script src="./app.js?v=20261202-2" defer></script>
 </body>
 </html>
