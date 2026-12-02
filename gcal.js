@@ -47,7 +47,44 @@ class GoogleCalendarSync {
     /** @type {Promise<boolean> | null} */
     this.refreshPromise = null;
 
+    this.consumeRedirectHash();
     this.restoreToken();
+  }
+
+  /**
+   * 偵測是否為 iPhone / iPad「加入主畫面」全螢幕 PWA 模式
+   * （iPadOS PWA 會阻擋或凍結 OAuth 彈出視窗，需改用同視窗跳轉登入）
+   * @returns {boolean}
+   */
+  isStandalonePwa() {
+    return Boolean(
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      /** @type {any} */ (window.navigator).standalone === true
+    );
+  }
+
+  /**
+   * 解析從 Google OAuth 同視窗跳轉回來時附帶在 URL hash 的 access_token
+   */
+  consumeRedirectHash() {
+    try {
+      const hash = window.location.hash;
+      if (!hash || !hash.includes('access_token=')) return;
+      const params = new URLSearchParams(hash.slice(1));
+      const token = params.get('access_token');
+      const expiresIn = Number(params.get('expires_in')) || 3600;
+      if (token) {
+        this.persistToken(token, Date.now() + expiresIn * 1000);
+      }
+      // 清除網址列上的 token 雜湊
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}`
+      );
+    } catch {
+      // 忽略
+    }
   }
 
   /**
@@ -206,6 +243,26 @@ class GoogleCalendarSync {
       throw new Error('請先輸入 Google OAuth Client ID');
     }
     this.setClientId(trimmed);
+
+    // iPad / iPhone「加入主畫面」PWA 模式：改用同視窗 OAuth 跳轉，避開 iPadOS 凍結彈出視窗問題
+    if (this.isStandalonePwa()) {
+      const redirectUri = `${window.location.origin}${window.location.pathname}`;
+      const params = new URLSearchParams({
+        client_id: trimmed,
+        redirect_uri: redirectUri,
+        response_type: 'token',
+        scope: GCAL_SCOPE,
+        include_granted_scopes: 'true',
+      });
+      if (!this.hasSavedSession()) {
+        params.set('prompt', 'consent');
+      }
+      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+      return new Promise(() => {
+        // 頁面即將跳轉至 Google 授權頁
+      });
+    }
+
     await this.loadGisScript();
 
     const googleObj = /** @type {any} */ (window).google;
