@@ -168,6 +168,7 @@ const dom = {
   toggleDoneFilterBtn: /** @type {HTMLButtonElement} */ (document.getElementById('toggleDoneFilterBtn')),
   clearDoneBtn: /** @type {HTMLButtonElement} */ (document.getElementById('clearDoneBtn')),
 
+  reloadPageBtn: /** @type {HTMLButtonElement} */ (document.getElementById('reloadPageBtn')),
   gcalStatusBtn: /** @type {HTMLButtonElement} */ (document.getElementById('gcalStatusBtn')),
   gcalStatusLabel: /** @type {HTMLElement} */ (document.getElementById('gcalStatusLabel')),
   soundToggleBtn: /** @type {HTMLButtonElement} */ (document.getElementById('soundToggleBtn')),
@@ -2916,6 +2917,11 @@ function bindEvents() {
 
   dom.closeTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
   dom.cancelTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
+
+  // 重新載入頁面按鈕（方便 iPad / iPhone 主畫面全螢幕模式隨時刷新）
+  dom.reloadPageBtn?.addEventListener('click', () => {
+    window.location.reload();
+  });
 
   // Google 日曆設定 Dialog（若曾連結但權杖已到期，點一下直接一鍵續期）
   dom.gcalStatusBtn.addEventListener('click', async () => {
