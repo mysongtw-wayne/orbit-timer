@@ -18,6 +18,7 @@ const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/
  * @property {string} dateStr - YYYY-MM-DD
  * @property {string} startTime - HH:MM
  * @property {string} endTime - HH:MM
+ * @property {string} [description] - 任務內容／備註
  */
 
 /**
@@ -27,6 +28,7 @@ const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/
  * @property {string} startTime - HH:MM
  * @property {string} endTime - HH:MM
  * @property {number} minutes
+ * @property {string} description
  */
 
 class GoogleCalendarSync {
@@ -234,6 +236,7 @@ class GoogleCalendarSync {
         startTime,
         endTime,
         minutes: diffMins,
+        description: typeof item.description === 'string' ? item.description : '',
       });
     }
     return result;
@@ -270,6 +273,7 @@ class GoogleCalendarSync {
       method: 'POST',
       body: JSON.stringify({
         summary: payload.title,
+        description: payload.description ?? '',
         ...times,
       }),
     });
@@ -284,12 +288,17 @@ class GoogleCalendarSync {
    */
   async updateEvent(eventId, payload) {
     const times = this.buildEventTimes(payload.dateStr, payload.startTime, payload.endTime);
+    /** @type {Record<string, any>} */
+    const body = {
+      summary: payload.title,
+      ...times,
+    };
+    if (typeof payload.description === 'string') {
+      body.description = payload.description;
+    }
     await this.apiRequest(`${GCAL_API_BASE}/${encodeURIComponent(eventId)}`, {
       method: 'PATCH',
-      body: JSON.stringify({
-        summary: payload.title,
-        ...times,
-      }),
+      body: JSON.stringify(body),
     });
   }
 

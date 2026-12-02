@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {'clock' | 'timer' | 'stopwatch'} ClockMode
+ * @typedef {'clock' | 'schedule'} ClockMode
  */
 
 /**
@@ -14,6 +14,7 @@
  * @property {boolean} done - 是否已完成（本機勾選狀態）
  * @property {string} startTime - 開始時間 HH:MM
  * @property {string} endTime - 結束時間 HH:MM
+ * @property {string} [description] - 任務內容／備註（與 Google 日曆說明同步）
  */
 
 /**
@@ -27,6 +28,8 @@
  * @property {ClockMode} mode
  * @property {OrbitTask[]} tasks
  * @property {string | null} activeTaskId
+ * @property {string | null} selectedScheduleTaskId
+ * @property {boolean} scheduleEditing
  * @property {string | null} hoveredTaskId
  * @property {boolean} hideDone
  * @property {boolean} soundEnabled
@@ -54,6 +57,9 @@ const DIAL_PROGRESS_RADIUS = 144;
 const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_PROGRESS_RADIUS;
 const RING_DAY_RADIUS = 212;   // 外圈：白天 06:00–18:00
 const RING_NIGHT_RADIUS = 164; // 內圈：晚上 18:00–06:00
+const SCHEDULE_START_MIN = 360; // 一日行程時間軸起點：06:00
+const SCHEDULE_END_MIN = 1440;  // 一日行程時間軸終點：00:00 (24:00)
+const SCHEDULE_SPAN_MIN = SCHEDULE_END_MIN - SCHEDULE_START_MIN; // 18 小時 (1080 分鐘)
 
 const PALETTE = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
 
@@ -71,24 +77,16 @@ function getTodayDateStr() {
 
 /** @type {AppState} */
 const state = {
-  mode: 'timer',
+  mode: 'schedule',
   tasks: [],
   activeTaskId: null,
+  selectedScheduleTaskId: null,
+  scheduleEditing: false,
   hoveredTaskId: null,
   hideDone: false,
   soundEnabled: true,
   selectedDate: getTodayDateStr(),
   gcalSyncing: false,
-
-  timerDurationMs: 25 * 60 * 1000,
-  timerRemainingMs: 25 * 60 * 1000,
-  timerRunning: false,
-  timerEndAt: null,
-
-  stopwatchElapsedMs: 0,
-  stopwatchRunning: false,
-  stopwatchStartedAt: null,
-  laps: [],
 };
 
 /** @type {Record<string, TaskMetaRecord>} */
@@ -159,19 +157,7 @@ const dom = {
   dialTime: /** @type {HTMLElement} */ (document.getElementById('dialTime')),
   dialSub: /** @type {HTMLElement} */ (document.getElementById('dialSub')),
 
-  activeTaskChip: /** @type {HTMLButtonElement} */ (document.getElementById('activeTaskChip')),
-  activeTaskDot: /** @type {HTMLElement} */ (document.getElementById('activeTaskDot')),
-  activeTaskText: /** @type {HTMLElement} */ (document.getElementById('activeTaskText')),
-
   modeButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.mode-switcher__btn')),
-  timerPresets: /** @type {HTMLElement} */ (document.getElementById('timerPresets')),
-  presetButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.preset-btn[data-minutes]')),
-  customTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('customTimeBtn')),
-  actionRow: /** @type {HTMLElement} */ (document.getElementById('actionRow')),
-  startPauseBtn: /** @type {HTMLButtonElement} */ (document.getElementById('startPauseBtn')),
-  resetBtn: /** @type {HTMLButtonElement} */ (document.getElementById('resetBtn')),
-  lapBtn: /** @type {HTMLButtonElement} */ (document.getElementById('lapBtn')),
-  lapsList: /** @type {HTMLOListElement} */ (document.getElementById('lapsList')),
 
   orbitTasks: /** @type {HTMLUListElement} */ (document.getElementById('orbitTasks')),
   taskCounter: /** @type {HTMLElement} */ (document.getElementById('taskCounter')),
@@ -190,6 +176,7 @@ const dom = {
   taskForm: /** @type {HTMLFormElement} */ (document.getElementById('taskForm')),
   taskIdInput: /** @type {HTMLInputElement} */ (document.getElementById('taskIdInput')),
   taskTitleInput: /** @type {HTMLInputElement} */ (document.getElementById('taskTitleInput')),
+  taskDescriptionInput: /** @type {HTMLTextAreaElement} */ (document.getElementById('taskDescriptionInput')),
   taskStartInput: /** @type {HTMLInputElement} */ (document.getElementById('taskStartInput')),
   taskEndInput: /** @type {HTMLInputElement} */ (document.getElementById('taskEndInput')),
   taskMinutesInput: /** @type {HTMLInputElement} */ (document.getElementById('taskMinutesInput')),
@@ -197,13 +184,6 @@ const dom = {
   deleteTaskBtn: /** @type {HTMLButtonElement} */ (document.getElementById('deleteTaskBtn')),
   closeTaskDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeTaskDialogBtn')),
   cancelTaskDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('cancelTaskDialogBtn')),
-
-  customTimeDialog: /** @type {HTMLDialogElement} */ (document.getElementById('customTimeDialog')),
-  customTimeForm: /** @type {HTMLFormElement} */ (document.getElementById('customTimeForm')),
-  customMinutesInput: /** @type {HTMLInputElement} */ (document.getElementById('customMinutesInput')),
-  customSecondsInput: /** @type {HTMLInputElement} */ (document.getElementById('customSecondsInput')),
-  closeCustomTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeCustomTimeBtn')),
-  cancelCustomTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('cancelCustomTimeBtn')),
 
   gcalDialog: /** @type {HTMLDialogElement} */ (document.getElementById('gcalDialog')),
   closeGcalDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeGcalDialogBtn')),
@@ -217,6 +197,42 @@ const dom = {
   gcalConnectBtn: /** @type {HTMLButtonElement} */ (document.getElementById('gcalConnectBtn')),
   gcalSyncNowBtn: /** @type {HTMLButtonElement} */ (document.getElementById('gcalSyncNowBtn')),
   gcalDisconnectBtn: /** @type {HTMLButtonElement} */ (document.getElementById('gcalDisconnectBtn')),
+
+  scheduleStage: /** @type {HTMLElement} */ (document.getElementById('scheduleStage')),
+  scheduleConnectorSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleConnectorSvg')),
+  scheduleDateLabel: /** @type {HTMLElement} */ (document.getElementById('scheduleDateLabel')),
+  scheduleTaskCounter: /** @type {HTMLElement} */ (document.getElementById('scheduleTaskCounter')),
+  scheduleBar: /** @type {HTMLElement} */ (document.getElementById('scheduleBar')),
+  scheduleGridlines: /** @type {HTMLElement} */ (document.getElementById('scheduleGridlines')),
+  scheduleBlocks: /** @type {HTMLElement} */ (document.getElementById('scheduleBlocks')),
+  scheduleNowLine: /** @type {HTMLElement} */ (document.getElementById('scheduleNowLine')),
+  scheduleDetailCard: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailCard')),
+  scheduleDetailContent: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailContent')),
+  scheduleClockSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleClockSvg')),
+  scheduleDetailView: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailView')),
+  scheduleDetailBadges: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailBadges')),
+  scheduleDetailTitleBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleDetailTitleBtn')),
+  scheduleDetailTitle: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailTitle')),
+  scheduleDetailTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleDetailTimeBtn')),
+  scheduleDetailTime: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailTime')),
+  scheduleDetailRemaining: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailRemaining')),
+  scheduleNoteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteBtn')),
+  scheduleNoteText: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteText')),
+  scheduleDetailSub: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailSub')),
+  scheduleInlineForm: /** @type {HTMLFormElement} */ (document.getElementById('scheduleInlineForm')),
+  scheduleInlineTitle: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineTitle')),
+  scheduleInlineStart: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineStart')),
+  scheduleInlineEnd: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineEnd')),
+  scheduleInlineDesc: /** @type {HTMLTextAreaElement} */ (document.getElementById('scheduleInlineDesc')),
+  scheduleInlineCancelBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineCancelBtn')),
+  scheduleInlineSaveBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineSaveBtn')),
+  scheduleDetailActions: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailActions')),
+  scheduleToggleDoneBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleToggleDoneBtn')),
+  scheduleEditTaskBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleEditTaskBtn')),
+  scheduleDetailEmpty: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailEmpty')),
+  scheduleEmptyTitle: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyTitle')),
+  scheduleEmptyDesc: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyDesc')),
+  scheduleEmptyActionBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleEmptyActionBtn')),
 
   toast: /** @type {HTMLElement} */ (document.getElementById('toast')),
 };
@@ -1146,7 +1162,7 @@ function loadPrefsAndMeta() {
     const rawPrefs = localStorage.getItem(STORAGE_KEYS.prefs);
     if (rawPrefs) {
       const prefs = JSON.parse(rawPrefs);
-      if (prefs.mode === 'clock' || prefs.mode === 'timer' || prefs.mode === 'stopwatch') {
+      if (prefs.mode === 'clock' || prefs.mode === 'schedule') {
         state.mode = prefs.mode;
       }
       if (typeof prefs.soundEnabled === 'boolean') {
@@ -1276,23 +1292,18 @@ function getActiveTask() {
   return state.tasks.find((t) => t.id === state.activeTaskId);
 }
 
-function renderActiveTaskChip() {
-  const task = getActiveTask();
-  if (!task) {
-    dom.activeTaskChip.hidden = true;
-    return;
-  }
-  dom.activeTaskDot.style.backgroundColor = task.color;
-  dom.activeTaskText.textContent = task.title;
-  dom.activeTaskChip.hidden = false;
-}
-
 /**
  * @param {ClockMode} nextMode
  */
 function setMode(nextMode) {
   state.mode = nextMode;
-  dom.clockCore.dataset.mode = nextMode;
+  const isSchedule = nextMode === 'schedule';
+
+  dom.orbitStage.hidden = isSchedule;
+  dom.scheduleStage.hidden = !isSchedule;
+  if (!isSchedule) {
+    dom.clockCore.dataset.mode = 'clock';
+  }
 
   dom.modeButtons.forEach((btn) => {
     const isActive = btn.dataset.mode === nextMode;
@@ -1300,208 +1311,25 @@ function setMode(nextMode) {
     btn.setAttribute('aria-selected', String(isActive));
   });
 
-  dom.timerPresets.hidden = nextMode !== 'timer';
-  dom.actionRow.hidden = nextMode === 'clock';
-  dom.lapBtn.hidden = nextMode !== 'stopwatch';
-  dom.lapsList.hidden = nextMode !== 'stopwatch' || state.laps.length === 0;
-
-  updateControlButtons();
   updateClockDisplay();
   persistPrefs();
-  window.requestAnimationFrame(renderConnectors);
-}
 
-function updateControlButtons() {
-  const isRunning =
-    (state.mode === 'timer' && state.timerRunning) ||
-    (state.mode === 'stopwatch' && state.stopwatchRunning);
-
-  dom.clockDial.classList.toggle('is-running', isRunning);
-
-  if (state.mode === 'timer') {
-    dom.startPauseBtn.textContent = state.timerRunning ? '暫停' : '開始';
-  } else if (state.mode === 'stopwatch') {
-    dom.startPauseBtn.textContent = state.stopwatchRunning ? '暫停' : '開始';
-    dom.lapBtn.disabled = !state.stopwatchRunning && state.stopwatchElapsedMs === 0;
+  if (isSchedule) {
+    renderScheduleView();
+  } else {
+    window.requestAnimationFrame(renderConnectors);
   }
-}
-
-/**
- * @param {number} durationMs
- * @param {boolean} [clearPresetHighlight=false]
- */
-function setTimerDuration(durationMs, clearPresetHighlight = false) {
-  state.timerRunning = false;
-  state.timerEndAt = null;
-  state.timerDurationMs = Math.max(1000, durationMs);
-  state.timerRemainingMs = state.timerDurationMs;
-
-  const mins = state.timerDurationMs / 60000;
-  dom.presetButtons.forEach((btn) => {
-    const btnMins = Number(btn.dataset.minutes);
-    btn.classList.toggle('is-selected', !clearPresetHighlight && btnMins === mins);
-  });
-
-  updateControlButtons();
-  updateClockDisplay();
-}
-
-function toggleStartPause() {
-  if (state.mode === 'timer') {
-    if (state.timerRunning) {
-      if (state.timerEndAt !== null) {
-        state.timerRemainingMs = Math.max(0, state.timerEndAt - Date.now());
-      }
-      state.timerRunning = false;
-      state.timerEndAt = null;
-    } else {
-      if (state.timerRemainingMs <= 0) {
-        state.timerRemainingMs = state.timerDurationMs;
-      }
-      state.timerEndAt = Date.now() + state.timerRemainingMs;
-      state.timerRunning = true;
-    }
-    updateControlButtons();
-    updateClockDisplay();
-  } else if (state.mode === 'stopwatch') {
-    if (state.stopwatchRunning) {
-      if (state.stopwatchStartedAt !== null) {
-        state.stopwatchElapsedMs += Date.now() - state.stopwatchStartedAt;
-      }
-      state.stopwatchRunning = false;
-      state.stopwatchStartedAt = null;
-    } else {
-      state.stopwatchStartedAt = Date.now();
-      state.stopwatchRunning = true;
-    }
-    updateControlButtons();
-    updateClockDisplay();
-  }
-}
-
-function resetCurrentMode() {
-  if (state.mode === 'timer') {
-    state.timerRunning = false;
-    state.timerEndAt = null;
-    state.timerRemainingMs = state.timerDurationMs;
-    updateControlButtons();
-    updateClockDisplay();
-  } else if (state.mode === 'stopwatch') {
-    state.stopwatchRunning = false;
-    state.stopwatchStartedAt = null;
-    state.stopwatchElapsedMs = 0;
-    state.laps = [];
-    renderLaps();
-    updateControlButtons();
-    updateClockDisplay();
-  }
-}
-
-function recordLap() {
-  if (state.mode !== 'stopwatch') return;
-  const currentMs = getCurrentStopwatchMs();
-  if (currentMs <= 0) return;
-  state.laps.unshift(currentMs);
-  renderLaps();
-}
-
-function renderLaps() {
-  dom.lapsList.innerHTML = '';
-  if (state.laps.length === 0 || state.mode !== 'stopwatch') {
-    dom.lapsList.hidden = true;
-    return;
-  }
-  dom.lapsList.hidden = false;
-  const total = state.laps.length;
-  state.laps.forEach((ms, index) => {
-    const li = document.createElement('li');
-    const label = document.createElement('span');
-    label.textContent = `計次 ${total - index}`;
-    const value = document.createElement('strong');
-    value.textContent = formatDuration(ms, true);
-    li.append(label, value);
-    dom.lapsList.appendChild(li);
-  });
-}
-
-function getCurrentStopwatchMs() {
-  if (state.stopwatchRunning && state.stopwatchStartedAt !== null) {
-    return state.stopwatchElapsedMs + (Date.now() - state.stopwatchStartedAt);
-  }
-  return state.stopwatchElapsedMs;
 }
 
 function updateClockDisplay() {
-  const activeTask = getActiveTask();
-  updateNowMarker();
-  renderOverdueBanner();
-
-  if (state.timerRunning && state.timerEndAt !== null) {
-    const remaining = state.timerEndAt - Date.now();
-    if (remaining <= 0) {
-      state.timerRemainingMs = 0;
-      state.timerRunning = false;
-      state.timerEndAt = null;
-      playChime();
-      showToast(activeTask ? `「${activeTask.title}」計時完成！` : '倒數計時完成！');
-      updateControlButtons();
-    } else {
-      state.timerRemainingMs = remaining;
-    }
+  const now = new Date();
+  updateScheduleNowLine(now);
+  updateScheduleClockNowDot(now);
+  const selectedTask = state.tasks.find((t) => t.id === state.selectedScheduleTaskId) || null;
+  if (selectedTask) {
+    updateScheduleRemainingText(selectedTask, now);
   }
-
-  if (state.mode === 'clock') {
-    const now = new Date();
-    const h = now.getHours();
-    const m = now.getMinutes();
-    const s = now.getSeconds();
-
-    const timeText = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    const dateText = new Intl.DateTimeFormat('zh-Hant', {
-      month: 'long',
-      day: 'numeric',
-      weekday: 'short',
-    }).format(now);
-
-    dom.dialMeta.textContent = '即時時鐘';
-    dom.dialTime.textContent = timeText;
-    dom.dialSub.textContent = dateText;
-
-    dom.secondHand.style.transform = `rotate(${s * 6}deg)`;
-    dom.minuteHand.style.transform = `rotate(${m * 6 + s * 0.1}deg)`;
-    dom.hourHand.style.transform = `rotate(${(h % 12) * 30 + m * 0.5 + (s / 60) * 0.5}deg)`;
-    setDialProgress(s / 60);
-    document.title = 'Orbit Timer · 軌道計時器';
-  } else if (state.mode === 'timer') {
-    const timeText = formatDuration(state.timerRemainingMs, false);
-    dom.dialMeta.textContent = state.timerRunning ? '專注倒數中' : '倒數計時';
-    dom.dialTime.textContent = timeText;
-    if (activeTask) {
-      dom.dialSub.textContent = `${activeTask.startTime}–${activeTask.endTime} · ${activeTask.minutes} 分`;
-    } else {
-      dom.dialSub.textContent = gcal?.isConnected()
-        ? '點擊環上時段或外圍行程'
-        : '請先連結右上角 Google 日曆';
-    }
-
-    const progress = state.timerDurationMs > 0 ? state.timerRemainingMs / state.timerDurationMs : 0;
-    setDialProgress(progress);
-
-    document.title = state.timerRunning
-      ? (activeTask ? `${timeText} · ${activeTask.title}` : `${timeText} · Orbit Timer`)
-      : 'Orbit Timer · 軌道計時器';
-  } else {
-    const elapsed = getCurrentStopwatchMs();
-    const timeText = formatDuration(elapsed, true);
-    dom.dialMeta.textContent = state.stopwatchRunning ? '正向計時中' : '正向碼錶';
-    dom.dialTime.textContent = timeText;
-    dom.dialSub.textContent = state.laps.length > 0 ? `已紀錄 ${state.laps.length} 次計次` : '記錄每段專注歷時';
-
-    setDialProgress(((elapsed / 1000) % 60) / 60);
-    document.title = state.stopwatchRunning
-      ? `${formatDuration(elapsed, false)} · Orbit Timer`
-      : 'Orbit Timer · 軌道計時器';
-  }
+  document.title = '一日行程 · Orbit Schedule';
 }
 
 /**
@@ -1582,126 +1410,909 @@ function computeSmartOrbitLayout(visibleTasks) {
  * 渲染外圍待辦卡片、日夜雙環與彩色連線
  */
 function renderTasks() {
-  const totalCount = state.tasks.length;
-  const doneCount = state.tasks.filter((t) => t.done).length;
-  dom.taskCounter.textContent = `${doneCount} / ${totalCount}`;
-  dom.toggleDoneFilterBtn.textContent = state.hideDone ? '顯示全部' : '隱藏已完成';
-  // 純 Google 日曆同步模式下隱藏批次清除按鈕，避免誤刪日曆紀錄
-  dom.clearDoneBtn.hidden = true;
+  renderScheduleView();
+}
+
+/* ==========================================================================
+   一日行程時間表視圖 (06:00 – 00:00)
+   ========================================================================== */
+
+/**
+ * 依色碼亮度自動回傳高對比文字色（深色或白色）
+ * @param {string} hexColor
+ * @returns {string}
+ */
+function getContrastInkColor(hexColor) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hexColor.trim());
+  if (!match) return '#ffffff';
+  const num = parseInt(match[1], 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#0f172a' : '#ffffff';
+}
+
+/**
+ * 將分鐘數轉為中文易讀時長
+ * @param {number} totalMinutes
+ * @returns {string}
+ */
+function formatMinutesHuman(totalMinutes) {
+  const safe = Math.max(1, Math.round(totalMinutes));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  if (h > 0 && m > 0) return `${h} 小時 ${m} 分鐘`;
+  if (h > 0) return `${h} 小時`;
+  return `${m} 分鐘`;
+}
+
+/**
+ * 建立垂直時間條內的整點輔助格線 (07:00 – 23:00)
+ */
+function buildScheduleGridlines() {
+  if (!dom.scheduleGridlines) return;
+  dom.scheduleGridlines.innerHTML = '';
+  for (let hour = 7; hour <= 23; hour++) {
+    const mins = hour * 60;
+    const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+    const line = document.createElement('div');
+    line.className = hour === 12 || hour === 18
+      ? 'schedule-gridline schedule-gridline--major'
+      : 'schedule-gridline';
+    line.style.top = `${pct}%`;
+    dom.scheduleGridlines.appendChild(line);
+  }
+}
+
+/**
+ * 將任務時間裁切至 06:00 – 00:00 視窗內
+ * @param {OrbitTask} task
+ * @returns {{ startMin: number, endMin: number, fullDurationMin: number } | null}
+ */
+function clipTaskToScheduleWindow(task) {
+  const rawStart = parseTimeToMinutes(task.startTime);
+  const rawEnd = parseTimeToMinutes(task.endTime);
+  if (rawStart === null || rawEnd === null) return null;
+
+  const adjustedEnd = rawEnd <= rawStart ? (rawEnd === 0 ? 1440 : rawEnd + 1440) : rawEnd;
+  const fullDurationMin = Math.max(1, adjustedEnd - rawStart);
+  const clippedStart = Math.max(rawStart, SCHEDULE_START_MIN);
+  const clippedEnd = Math.min(adjustedEnd, SCHEDULE_END_MIN);
+
+  if (clippedEnd <= clippedStart) return null;
+  return { startMin: clippedStart, endMin: clippedEnd, fullDurationMin };
+}
+
+/**
+ * 計算重疊時間塊的水平欄位分配，避免彼此遮擋
+ * @param {Array<{ task: OrbitTask, startMin: number, endMin: number, fullDurationMin: number }>} items
+ * @returns {Array<{ task: OrbitTask, startMin: number, endMin: number, fullDurationMin: number, col: number, colCount: number }>}
+ */
+function layoutOverlappingScheduleItems(items) {
+  const sorted = [...items].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+  /** @type {Array<{ task: OrbitTask, startMin: number, endMin: number, fullDurationMin: number, col: number, colCount: number }>} */
+  const result = [];
+
+  let cluster = [];
+  let clusterMaxEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    /** @type {number[]} */
+    const colEnds = [];
+    const placed = cluster.map((item) => {
+      let col = colEnds.findIndex((end) => end <= item.startMin);
+      if (col === -1) {
+        col = colEnds.length;
+        colEnds.push(item.endMin);
+      } else {
+        colEnds[col] = item.endMin;
+      }
+      return { ...item, col, colCount: 1 };
+    });
+    const totalCols = Math.max(1, colEnds.length);
+    placed.forEach((p) => {
+      p.colCount = totalCols;
+      result.push(p);
+    });
+    cluster = [];
+    clusterMaxEnd = -1;
+  };
+
+  for (const item of sorted) {
+    if (cluster.length > 0 && item.startMin >= clusterMaxEnd) {
+      flushCluster();
+    }
+    cluster.push(item);
+    clusterMaxEnd = Math.max(clusterMaxEnd, item.endMin);
+  }
+  flushCluster();
+
+  return result;
+}
+
+/**
+ * 更新垂直時間條上的目前時刻 NOW 指示線
+ * @param {Date} [now=new Date()]
+ */
+function updateScheduleNowLine(now = new Date()) {
+  if (!dom.scheduleNowLine) return;
+  const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  if (nowMin >= SCHEDULE_START_MIN && nowMin <= SCHEDULE_END_MIN) {
+    const pct = ((nowMin - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+    dom.scheduleNowLine.style.top = `${pct}%`;
+    dom.scheduleNowLine.hidden = false;
+  } else {
+    dom.scheduleNowLine.hidden = true;
+  }
+}
+
+/**
+ * 繪製右側詳情卡的簡約桌上型鬧鐘 SVG（含雙鈴鐺、頂部按鈕、小腳架、12 小時扇形與即時圓點）
+ * @param {OrbitTask} task
+ */
+function renderScheduleDetailClock(task) {
+  const svg = dom.scheduleClockSvg;
+  if (!svg) return;
+  svg.innerHTML = '';
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const cx = 110;
+  const cy = 122;
+  const bezelR = 76;
+  const dialR = 68;
+
+  /**
+   * 依 12 小時制角度（0°=12點順時針）回傳 SVG 座標
+   * @param {number} radius
+   * @param {number} deg
+   */
+  const pt = (radius, deg) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return {
+      x: cx + radius * Math.cos(rad),
+      y: cy + radius * Math.sin(rad),
+    };
+  };
+
+  // 1. 桌面微陰影
+  const shadow = document.createElementNS(ns, 'ellipse');
+  shadow.setAttribute('class', 'alarm-clock__shadow');
+  shadow.setAttribute('cx', String(cx));
+  shadow.setAttribute('cy', '217');
+  shadow.setAttribute('rx', '58');
+  shadow.setAttribute('ry', '5');
+  svg.appendChild(shadow);
+
+  // 2. 底部兩隻簡約小腳架
+  const leftFootStart = pt(bezelR - 2, 214);
+  const leftFootEnd = { x: leftFootStart.x - 12, y: 211 };
+  const rightFootStart = pt(bezelR - 2, 146);
+  const rightFootEnd = { x: rightFootStart.x + 12, y: 211 };
+
+  [
+    [leftFootStart, leftFootEnd],
+    [rightFootStart, rightFootEnd],
+  ].forEach(([pStart, pEnd]) => {
+    const foot = document.createElementNS(ns, 'line');
+    foot.setAttribute('class', 'alarm-clock__foot');
+    foot.setAttribute('x1', pStart.x.toFixed(2));
+    foot.setAttribute('y1', pStart.y.toFixed(2));
+    foot.setAttribute('x2', pEnd.x.toFixed(2));
+    foot.setAttribute('y2', pEnd.y.toFixed(2));
+    svg.appendChild(foot);
+  });
+
+  // 3. 頂部中央鬧鐘按鍵與短柱
+  const topStem = document.createElementNS(ns, 'line');
+  topStem.setAttribute('class', 'alarm-clock__stem');
+  topStem.setAttribute('x1', String(cx));
+  topStem.setAttribute('y1', String(cy - bezelR));
+  topStem.setAttribute('x2', String(cx));
+  topStem.setAttribute('y2', String(cy - bezelR - 14));
+  svg.appendChild(topStem);
+
+  const topKnob = document.createElementNS(ns, 'rect');
+  topKnob.setAttribute('class', 'alarm-clock__knob');
+  topKnob.setAttribute('x', String(cx - 12));
+  topKnob.setAttribute('y', String(cy - bezelR - 20));
+  topKnob.setAttribute('width', '24');
+  topKnob.setAttribute('height', '8');
+  topKnob.setAttribute('rx', '4');
+  svg.appendChild(topKnob);
+
+  // 4. 左右對稱簡約雙鈴鐺
+  [-36, 36].forEach((angle) => {
+    const bellGroup = document.createElementNS(ns, 'g');
+    bellGroup.setAttribute('transform', `rotate(${angle} ${cx} ${cy})`);
+
+    const stem = document.createElementNS(ns, 'line');
+    stem.setAttribute('class', 'alarm-clock__stem');
+    stem.setAttribute('x1', String(cx));
+    stem.setAttribute('y1', String(cy - bezelR));
+    stem.setAttribute('x2', String(cx));
+    stem.setAttribute('y2', String(cy - bezelR - 10));
+
+    const dome = document.createElementNS(ns, 'path');
+    dome.setAttribute('class', 'alarm-clock__bell');
+    const bellBaseY = cy - bezelR - 8;
+    dome.setAttribute(
+      'd',
+      `M ${cx - 21} ${bellBaseY} A 21 17 0 0 1 ${cx + 21} ${bellBaseY} Z`
+    );
+
+    bellGroup.append(stem, dome);
+    svg.appendChild(bellGroup);
+  });
+
+  // 5. 鬧鐘圓形外殼與內層鐘面
+  const bezel = document.createElementNS(ns, 'circle');
+  bezel.setAttribute('class', 'alarm-clock__bezel');
+  bezel.setAttribute('cx', String(cx));
+  bezel.setAttribute('cy', String(cy));
+  bezel.setAttribute('r', String(bezelR));
+  svg.appendChild(bezel);
+
+  const ring = document.createElementNS(ns, 'circle');
+  ring.setAttribute('class', 'schedule-clock__ring');
+  ring.setAttribute('cx', String(cx));
+  ring.setAttribute('cy', String(cy));
+  ring.setAttribute('r', String(dialR));
+  svg.appendChild(ring);
+
+  // 6. 任務起訖扇形區塊
+  const rawStart = parseTimeToMinutes(task.startTime);
+  const rawEnd = parseTimeToMinutes(task.endTime);
+
+  /** @type {Set<number>} */
+  const activeHours = new Set();
+
+  if (rawStart !== null && rawEnd !== null) {
+    const endAdjusted = rawEnd <= rawStart ? rawEnd + 1440 : rawEnd;
+    const durMin = Math.max(1, endAdjusted - rawStart);
+    const startDeg = ((rawStart % 720) / 720) * 360;
+    const sweepDeg = Math.min(durMin, 720) * 0.5;
+    const endDeg = startDeg + sweepDeg;
+
+    const startH12 = Math.floor(rawStart / 60) % 12 || 12;
+    const endH12 = Math.floor((endAdjusted % 1440) / 60) % 12 || 12;
+    activeHours.add(startH12);
+    activeHours.add(endH12);
+
+    const sectorR = dialR - 1;
+    if (sweepDeg >= 359.5) {
+      const fullCircle = document.createElementNS(ns, 'circle');
+      fullCircle.setAttribute('class', 'schedule-clock__sector');
+      fullCircle.setAttribute('cx', String(cx));
+      fullCircle.setAttribute('cy', String(cy));
+      fullCircle.setAttribute('r', String(sectorR));
+      fullCircle.setAttribute('fill', task.color);
+      fullCircle.setAttribute('fill-opacity', '0.3');
+      fullCircle.setAttribute('stroke', task.color);
+      fullCircle.setAttribute('stroke-width', '2');
+      svg.appendChild(fullCircle);
+    } else {
+      const p1 = pt(sectorR, startDeg);
+      const p2 = pt(sectorR, endDeg);
+      const largeArc = sweepDeg > 180 ? 1 : 0;
+      const d = [
+        `M ${cx} ${cy}`,
+        `L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+        `A ${sectorR} ${sectorR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+        'Z',
+      ].join(' ');
+
+      const sector = document.createElementNS(ns, 'path');
+      sector.setAttribute('class', 'schedule-clock__sector');
+      sector.setAttribute('d', d);
+      sector.setAttribute('fill', task.color);
+      sector.setAttribute('fill-opacity', '0.3');
+      sector.setAttribute('stroke', task.color);
+      sector.setAttribute('stroke-width', '2');
+      sector.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(sector);
+    }
+  }
+
+  // 7. 60 格分針小刻度與 12 格整點刻度
+  for (let i = 0; i < 60; i++) {
+    const deg = i * 6;
+    const isHour = i % 5 === 0;
+    const isMajor = i % 15 === 0;
+    const innerR = isMajor ? dialR - 7.5 : isHour ? dialR - 5.5 : dialR - 3;
+    const inner = pt(innerR, deg);
+    const outer = pt(dialR - 1, deg);
+    const tick = document.createElementNS(ns, 'line');
+    tick.setAttribute(
+      'class',
+      isMajor
+        ? 'schedule-clock__tick schedule-clock__tick--major'
+        : isHour
+          ? 'schedule-clock__tick'
+          : 'schedule-clock__tick--minute'
+    );
+    tick.setAttribute('x1', inner.x.toFixed(2));
+    tick.setAttribute('y1', inner.y.toFixed(2));
+    tick.setAttribute('x2', outer.x.toFixed(2));
+    tick.setAttribute('y2', outer.y.toFixed(2));
+    svg.appendChild(tick);
+  }
+
+  // 8. 真實時間指針（時針、分針、秒針）
+  const handsGroup = document.createElementNS(ns, 'g');
+  handsGroup.setAttribute('id', 'alarmClockHands');
+
+  const hourHand = document.createElementNS(ns, 'line');
+  hourHand.setAttribute('id', 'alarmHourHand');
+  hourHand.setAttribute('class', 'alarm-clock__hand alarm-clock__hand--hour');
+  hourHand.setAttribute('x1', String(cx));
+  hourHand.setAttribute('y1', String(cy));
+  hourHand.setAttribute('x2', String(cx));
+  hourHand.setAttribute('y2', String(cy - 33));
+
+  const minuteHand = document.createElementNS(ns, 'line');
+  minuteHand.setAttribute('id', 'alarmMinuteHand');
+  minuteHand.setAttribute('class', 'alarm-clock__hand alarm-clock__hand--minute');
+  minuteHand.setAttribute('x1', String(cx));
+  minuteHand.setAttribute('y1', String(cy));
+  minuteHand.setAttribute('x2', String(cx));
+  minuteHand.setAttribute('y2', String(cy - 49));
+
+  const secondHand = document.createElementNS(ns, 'line');
+  secondHand.setAttribute('id', 'alarmSecondHand');
+  secondHand.setAttribute('class', 'alarm-clock__hand alarm-clock__hand--second');
+  secondHand.setAttribute('x1', String(cx));
+  secondHand.setAttribute('y1', String(cy + 10));
+  secondHand.setAttribute('x2', String(cx));
+  secondHand.setAttribute('y2', String(cy - 54));
+
+  handsGroup.append(hourHand, minuteHand, secondHand);
+  svg.appendChild(handsGroup);
+
+  // 9. 鬧鐘正中央顯示太陽（白天）或月亮（晚上）圖示（蓋住指針軸心）
+  const period = getTaskPeriod(task) || 'day';
+  const centerGroup = document.createElementNS(ns, 'g');
+  centerGroup.setAttribute('transform', `translate(${cx}, ${cy})`);
+  centerGroup.setAttribute('aria-label', period === 'day' ? '白天時段' : '晚上時段');
+
+  const centerBadge = document.createElementNS(ns, 'circle');
+  centerBadge.setAttribute('class', 'alarm-clock__center-badge');
+  centerBadge.setAttribute('cx', '0');
+  centerBadge.setAttribute('cy', '0');
+  centerBadge.setAttribute('r', '13.5');
+  centerGroup.appendChild(centerBadge);
+
+  if (period === 'day') {
+    const sunCore = document.createElementNS(ns, 'circle');
+    sunCore.setAttribute('class', 'alarm-clock__sun');
+    sunCore.setAttribute('cx', '0');
+    sunCore.setAttribute('cy', '0');
+    sunCore.setAttribute('r', '4');
+    centerGroup.appendChild(sunCore);
+
+    for (let i = 0; i < 8; i++) {
+      const a = (i * 45 * Math.PI) / 180;
+      const ray = document.createElementNS(ns, 'line');
+      ray.setAttribute('class', 'alarm-clock__sun');
+      ray.setAttribute('stroke-width', '1.6');
+      ray.setAttribute('x1', (Math.cos(a) * 6.2).toFixed(2));
+      ray.setAttribute('y1', (Math.sin(a) * 6.2).toFixed(2));
+      ray.setAttribute('x2', (Math.cos(a) * 8.8).toFixed(2));
+      ray.setAttribute('y2', (Math.sin(a) * 8.8).toFixed(2));
+      centerGroup.appendChild(ray);
+    }
+  } else {
+    const moon = document.createElementNS(ns, 'path');
+    moon.setAttribute('class', 'alarm-clock__moon');
+    moon.setAttribute(
+      'd',
+      'M 2.2 -6.6 A 7 7 0 1 0 7 3.1 A 5.3 5.3 0 1 1 2.2 -6.6 Z'
+    );
+    centerGroup.appendChild(moon);
+
+    const star = document.createElementNS(ns, 'circle');
+    star.setAttribute('class', 'alarm-clock__moon');
+    star.setAttribute('cx', '5.3');
+    star.setAttribute('cy', '-4.2');
+    star.setAttribute('r', '1.15');
+    centerGroup.appendChild(star);
+  }
+
+  svg.appendChild(centerGroup);
+
+  // 10. 1 到 12 整點數字置於最上層，清晰易讀
+  for (let h = 1; h <= 12; h++) {
+    const deg = (h % 12) * 30;
+    const pos = pt(dialR - 16.5, deg);
+    const txt = document.createElementNS(ns, 'text');
+    txt.setAttribute(
+      'class',
+      activeHours.has(h)
+        ? 'schedule-clock__label schedule-clock__label--active'
+        : 'schedule-clock__label'
+    );
+    txt.setAttribute('x', pos.x.toFixed(2));
+    txt.setAttribute('y', pos.y.toFixed(2));
+    txt.textContent = String(h);
+    svg.appendChild(txt);
+  }
+
+  // 11. 時鐘外框圓圈上的「現在時間」圓點
+  const nowGroup = document.createElementNS(ns, 'g');
+  nowGroup.setAttribute('id', 'scheduleClockNowDot');
+
+  const nowHalo = document.createElementNS(ns, 'circle');
+  nowHalo.setAttribute('class', 'schedule-clock__now-halo');
+  nowHalo.setAttribute('cx', '0');
+  nowHalo.setAttribute('cy', '0');
+  nowHalo.setAttribute('r', '8.5');
+
+  const nowDot = document.createElementNS(ns, 'circle');
+  nowDot.setAttribute('class', 'schedule-clock__now-dot');
+  nowDot.setAttribute('cx', '0');
+  nowDot.setAttribute('cy', '0');
+  nowDot.setAttribute('r', '4.8');
+
+  nowGroup.append(nowHalo, nowDot);
+  svg.appendChild(nowGroup);
+
+  updateScheduleClockNowDot(new Date());
+}
+
+/**
+ * 更新簡約桌上型鬧鐘的真實時間指針（時／分／秒）與外框「現在時間」圓點
+ * @param {Date} [now=new Date()]
+ */
+function updateScheduleClockNowDot(now = new Date()) {
+  const svg = dom.scheduleClockSvg;
+  if (!svg) return;
+
+  const cx = 110;
+  const cy = 122;
+  const r = 68;
+  const h = now.getHours();
+  const m = now.getMinutes();
+  const s = now.getSeconds();
+
+  const hourDeg = ((h % 12) + m / 60 + s / 3600) * 30;
+  const minDeg = (m + s / 60) * 6;
+  const secDeg = s * 6;
+
+  const hourHand = svg.querySelector('#alarmHourHand');
+  const minuteHand = svg.querySelector('#alarmMinuteHand');
+  const secondHand = svg.querySelector('#alarmSecondHand');
+
+  if (hourHand) hourHand.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} ${cx} ${cy})`);
+  if (minuteHand) minuteHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} ${cx} ${cy})`);
+  if (secondHand) secondHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} ${cx} ${cy})`);
+
+  const dotGroup = svg.querySelector('#scheduleClockNowDot');
+  if (dotGroup) {
+    const rad = ((hourDeg - 90) * Math.PI) / 180;
+    const x = cx + r * Math.cos(rad);
+    const y = cy + r * Math.sin(rad);
+    dotGroup.setAttribute('transform', `translate(${x.toFixed(2)}, ${y.toFixed(2)})`);
+  }
+}
+
+/**
+ * 格式化剩餘／距離時間為易讀中文
+ * @param {number} diffMs
+ * @returns {string}
+ */
+function formatCountdownHuman(diffMs) {
+  const totalSec = Math.max(0, Math.ceil(diffMs / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+
+  if (h > 0) {
+    return m > 0 ? `${h} 小時 ${m} 分` : `${h} 小時`;
+  }
+  if (m > 0) {
+    return `${m} 分 ${String(s).padStart(2, '0')} 秒`;
+  }
+  return `${s} 秒`;
+}
+
+/**
+ * 更新右側任務框中「時間區間下方」的剩餘時間文字
+ * @param {OrbitTask} task
+ * @param {Date} [now=new Date()]
+ */
+function updateScheduleRemainingText(task, now = new Date()) {
+  const el = dom.scheduleDetailRemaining;
+  if (!el) return;
+
+  el.classList.remove('is-ongoing', 'is-upcoming', 'is-done', 'is-ended');
+
+  if (task.done) {
+    el.textContent = '已完成';
+    el.classList.add('is-done');
+    return;
+  }
+
+  const startMin = parseTimeToMinutes(task.startTime);
+  const endMin = parseTimeToMinutes(task.endTime);
+  if (startMin === null || endMin === null) {
+    el.textContent = '';
+    return;
+  }
+
+  const startDate = new Date(`${state.selectedDate}T${task.startTime}:00`);
+  const endDate = new Date(`${state.selectedDate}T${task.endTime}:00`);
+  if (endDate <= startDate) {
+    endDate.setDate(endDate.getDate() + 1);
+  }
+
+  const nowMs = now.getTime();
+  if (nowMs >= startDate.getTime() && nowMs < endDate.getTime()) {
+    el.textContent = `剩餘時間 ${formatCountdownHuman(endDate.getTime() - nowMs)}`;
+    el.classList.add('is-ongoing');
+  } else if (nowMs < startDate.getTime()) {
+    el.textContent = `尚未開始 · 距開始 ${formatCountdownHuman(startDate.getTime() - nowMs)}`;
+    el.classList.add('is-upcoming');
+  } else {
+    el.textContent = `已結束 · 逾時 ${formatCountdownHuman(nowMs - endDate.getTime())}`;
+    el.classList.add('is-ended');
+  }
+}
+
+/**
+ * 進入右側任務框內嵌編輯模式
+ * @param {'title' | 'time' | 'desc'} [focusField='desc']
+ */
+function enterScheduleInlineEdit(focusField = 'desc') {
+  const task = state.tasks.find((t) => t.id === state.selectedScheduleTaskId);
+  if (!task) return;
+
+  state.scheduleEditing = true;
+  dom.scheduleDetailCard.classList.add('is-editing');
+  dom.scheduleDetailView.hidden = true;
+  dom.scheduleDetailActions.hidden = true;
+  dom.scheduleInlineForm.hidden = false;
+
+  dom.scheduleInlineTitle.value = task.title;
+  dom.scheduleInlineStart.value = task.startTime;
+  dom.scheduleInlineEnd.value = task.endTime;
+  dom.scheduleInlineDesc.value = task.description || '';
+  dom.scheduleInlineSaveBtn.disabled = false;
+  dom.scheduleInlineSaveBtn.textContent = gcal?.isConnected() ? '儲存並同步' : '儲存變更';
+
+  window.requestAnimationFrame(() => {
+    renderScheduleConnector();
+    if (focusField === 'title') {
+      dom.scheduleInlineTitle.focus();
+      dom.scheduleInlineTitle.select();
+    } else if (focusField === 'time') {
+      dom.scheduleInlineStart.focus();
+    } else {
+      dom.scheduleInlineDesc.focus();
+      const len = dom.scheduleInlineDesc.value.length;
+      dom.scheduleInlineDesc.setSelectionRange(len, len);
+    }
+  });
+}
+
+/**
+ * 離開右側任務框內嵌編輯模式
+ */
+function exitScheduleInlineEdit() {
+  if (!state.scheduleEditing) return;
+  state.scheduleEditing = false;
+  dom.scheduleDetailCard.classList.remove('is-editing');
+  dom.scheduleInlineForm.hidden = true;
+  dom.scheduleDetailView.hidden = false;
+  dom.scheduleDetailActions.hidden = false;
+  window.requestAnimationFrame(renderScheduleConnector);
+}
+
+/**
+ * 儲存右側任務框的內嵌編輯並同步至 Google 日曆
+ */
+async function saveScheduleInlineEdit() {
+  const task = state.tasks.find((t) => t.id === state.selectedScheduleTaskId);
+  if (!task) return;
+
+  const title = dom.scheduleInlineTitle.value.trim();
+  const startTime = dom.scheduleInlineStart.value.trim();
+  const endTime = dom.scheduleInlineEnd.value.trim();
+  const description = dom.scheduleInlineDesc.value.trim();
+
+  if (!title || !startTime || !endTime) {
+    showToast('請填寫任務名稱與起訖時間');
+    return;
+  }
+
+  const s = parseTimeToMinutes(startTime);
+  const e = parseTimeToMinutes(endTime);
+  const minutes =
+    s !== null && e !== null
+      ? Math.max(1, e > s ? e - s : 1440 - s + e)
+      : task.minutes;
+
+  const isConnected = Boolean(gcal?.isConnected());
+  const isDemoTask = task.id.startsWith('demo-');
+
+  if (isConnected && !isDemoTask) {
+    dom.scheduleInlineSaveBtn.disabled = true;
+    dom.scheduleInlineSaveBtn.textContent = '同步中…';
+    try {
+      await gcal.updateEvent(task.gcalEventId, {
+        title,
+        dateStr: state.selectedDate,
+        startTime,
+        endTime,
+        description,
+      });
+    } catch (/** @type {any} */ err) {
+      dom.scheduleInlineSaveBtn.disabled = false;
+      dom.scheduleInlineSaveBtn.textContent = '儲存並同步';
+      showToast(`同步 Google 日曆失敗：${err?.message || '未知錯誤'}`);
+      return;
+    }
+  }
+
+  task.title = title;
+  task.startTime = startTime;
+  task.endTime = endTime;
+  task.minutes = minutes;
+  task.description = description;
+
+  exitScheduleInlineEdit();
+  renderTasks();
+  updateClockDisplay();
+
+  if (isConnected && !isDemoTask) {
+    showToast('已儲存內容並同步至 Google 日曆');
+  } else {
+    showToast('已更新任務內容（連結 Google 日曆後可自動雲端同步）');
+  }
+}
+
+/**
+ * 渲染右側任務詳情卡片
+ * @param {OrbitTask | null} task
+ */
+function renderScheduleDetail(task) {
+  if (!dom.scheduleDetailCard) return;
+
+  if (!task) {
+    exitScheduleInlineEdit();
+    dom.scheduleDetailCard.style.removeProperty('--detail-color');
+    dom.scheduleDetailContent.hidden = true;
+    dom.scheduleDetailEmpty.hidden = false;
+
+    const connected = Boolean(gcal?.isConnected());
+    dom.scheduleEmptyTitle.textContent = connected ? '今日尚無排定行程' : '尚未連結 Google 日曆';
+    dom.scheduleEmptyDesc.textContent = connected
+      ? `${state.selectedDate} 在 06:00–00:00 尚無行程，點選下方按鈕立即新增時間區塊。`
+      : '請先連結 Google 日曆同步今日行程，即可在時間表與詳情時鐘上直覺瀏覽。';
+    dom.scheduleEmptyActionBtn.textContent = connected ? '新增待辦行程' : '連結 Google 日曆';
+    return;
+  }
+
+  dom.scheduleDetailEmpty.hidden = true;
+  dom.scheduleDetailContent.hidden = false;
+  dom.scheduleDetailCard.style.setProperty('--detail-color', task.color);
+
+  renderScheduleDetailClock(task);
+
+  dom.scheduleDetailTitle.textContent = task.title;
+  const durationLabel = formatMinutesHuman(task.minutes);
+  dom.scheduleDetailTime.textContent = `${task.startTime} – ${task.endTime} · ${durationLabel}`;
+  updateScheduleRemainingText(task);
+
+  const desc = (task.description || '').trim();
+  if (desc) {
+    dom.scheduleNoteText.textContent = desc;
+    dom.scheduleNoteBtn.classList.remove('is-empty');
+  } else {
+    dom.scheduleNoteText.textContent = '點擊新增任務內容或備註…';
+    dom.scheduleNoteBtn.classList.add('is-empty');
+  }
+
+  // 狀態標籤（白天／晚上改由鬧鐘中央太陽／月亮圖示呈現）
+  dom.scheduleDetailBadges.innerHTML = '';
+
+  const ongoing = isTaskOngoing(task);
+  const overdue = isTaskOverdue(task);
+
+  if (task.done) {
+    const doneBadge = document.createElement('span');
+    doneBadge.className = 'schedule-badge schedule-badge--done';
+    doneBadge.textContent = '已完成';
+    dom.scheduleDetailBadges.appendChild(doneBadge);
+    dom.scheduleDetailSub.textContent = '這項行程已標記完成。';
+  } else if (ongoing) {
+    const liveBadge = document.createElement('span');
+    liveBadge.className = 'schedule-badge schedule-badge--ongoing';
+    liveBadge.textContent = '進行中';
+    dom.scheduleDetailBadges.appendChild(liveBadge);
+    dom.scheduleDetailSub.textContent = '目前正處於此時段，點擊上方內容可直接補充筆記。';
+  } else if (overdue) {
+    const overBadge = document.createElement('span');
+    overBadge.className = 'schedule-badge schedule-badge--overdue';
+    overBadge.textContent = '已逾時';
+    dom.scheduleDetailBadges.appendChild(overBadge);
+    dom.scheduleDetailSub.textContent = '此時段已結束，別忘了回報完成狀態或調整時間。';
+  } else {
+    dom.scheduleDetailSub.textContent = '點擊左側不同色塊可切換檢視，點擊內容即可編輯。';
+  }
+
+  dom.scheduleDetailBadges.hidden = dom.scheduleDetailBadges.children.length === 0;
+
+  dom.scheduleToggleDoneBtn.textContent = task.done ? '取消完成' : '標記完成';
+}
+
+/**
+ * 繪製左側選中色塊與右側詳情卡之間的動態連線
+ */
+function renderScheduleConnector() {
+  const svg = dom.scheduleConnectorSvg;
+  if (!svg) return;
+  svg.innerHTML = '';
+
+  if (state.mode !== 'schedule' || dom.scheduleStage.hidden || window.innerWidth <= 560) {
+    return;
+  }
+
+  const selectedBlock = /** @type {HTMLElement | null} */ (
+    dom.scheduleBlocks.querySelector('.schedule-block.is-selected')
+  );
+  if (!selectedBlock) return;
+
+  const task = state.tasks.find((t) => t.id === state.selectedScheduleTaskId);
+  if (!task) return;
+
+  const stageRect = dom.scheduleStage.getBoundingClientRect();
+  const blockRect = selectedBlock.getBoundingClientRect();
+  const cardRect = dom.scheduleDetailCard.getBoundingClientRect();
+  if (stageRect.width === 0 || blockRect.height === 0 || cardRect.width === 0) return;
+
+  const x1 = blockRect.right - stageRect.left + 3;
+  const y1 = blockRect.top + blockRect.height / 2 - stageRect.top;
+
+  const cardLeft = cardRect.left - stageRect.left;
+  const cardTop = cardRect.top - stageRect.top;
+  const cardBottom = cardRect.bottom - stageRect.top;
+
+  // 以最短直線距離連接至右側任務框左緣（避開上下圓角半徑）
+  const cornerInset = Math.min(20, cardRect.height / 4);
+  const endX = cardLeft;
+  const endY = Math.max(cardTop + cornerInset, Math.min(cardBottom - cornerInset, y1));
+  const pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('class', 'schedule-connector-path');
+  path.setAttribute('d', pathD);
+  path.setAttribute('stroke', task.color);
+  path.style.color = task.color;
+
+  const startDot = document.createElementNS(ns, 'circle');
+  startDot.setAttribute('class', 'schedule-connector-dot');
+  startDot.setAttribute('cx', x1.toFixed(1));
+  startDot.setAttribute('cy', y1.toFixed(1));
+  startDot.setAttribute('r', '4');
+  startDot.setAttribute('fill', task.color);
+
+  const endDot = document.createElementNS(ns, 'circle');
+  endDot.setAttribute('class', 'schedule-connector-dot');
+  endDot.setAttribute('cx', endX.toFixed(1));
+  endDot.setAttribute('cy', endY.toFixed(1));
+  endDot.setAttribute('r', '4');
+  endDot.setAttribute('fill', task.color);
+
+  svg.append(path, startDot, endDot);
+}
+
+/**
+ * 渲染一日行程垂直時間軸與右側詳情卡
+ */
+function renderScheduleView() {
+  if (!dom.scheduleBlocks) return;
 
   const visibleTasks = state.hideDone
     ? state.tasks.filter((t) => !t.done)
     : state.tasks;
 
-  dom.orbitTasks.innerHTML = '';
-
-  if (visibleTasks.length === 0) {
-    const empty = document.createElement('li');
-    empty.className = 'empty-state';
-    if (!gcal?.isConnected()) {
-      empty.textContent = '請點擊右上角「Google 日曆」連結帳號，即可同步今日行程至日夜雙環。';
-    } else if (totalCount === 0) {
-      empty.textContent = `${state.selectedDate} 在 Google 日曆尚無排程，點右上角「新增待辦」直接建立！`;
-    } else {
-      empty.textContent = '今日所有行程皆已完成！';
-    }
-    dom.orbitTasks.appendChild(empty);
-    renderScheduleRings();
-    renderConnectors();
-    renderActiveTaskChip();
-    return;
+  const dateObj = new Date(`${state.selectedDate}T12:00:00`);
+  if (!Number.isNaN(dateObj.getTime())) {
+    const y = dateObj.getFullYear();
+    const m = dateObj.getMonth() + 1;
+    const d = dateObj.getDate();
+    const weekdayLabel = new Intl.DateTimeFormat('zh-Hant', { weekday: 'short' }).format(dateObj);
+    dom.scheduleDateLabel.textContent = `${y} 年 ${m} 月 ${d} 號 ${weekdayLabel}`;
+  } else {
+    dom.scheduleDateLabel.textContent = state.selectedDate;
   }
 
-  const layoutMap = computeSmartOrbitLayout(visibleTasks);
-
+  /** @type {Array<{ task: OrbitTask, startMin: number, endMin: number, fullDurationMin: number }>} */
+  const rawItems = [];
   visibleTasks.forEach((task) => {
-    const li = document.createElement('li');
-    li.className = 'task-card';
-    li.dataset.taskId = task.id;
-    const taskPeriod = getTaskPeriod(task);
-    if (taskPeriod) li.dataset.period = taskPeriod;
-    if (task.done) li.classList.add('is-done');
-    if (isTaskOngoing(task)) li.classList.add('is-ongoing');
-    if (task.id === state.activeTaskId) li.classList.add('is-active');
-    li.style.setProperty('--task-color', task.color);
-
-    const pos = layoutMap.get(task.id) || { x: '50%', y: '50%' };
-    li.style.setProperty('--orbit-x', pos.x);
-    li.style.setProperty('--orbit-y', pos.y);
-
-    const checkBtn = document.createElement('button');
-    checkBtn.type = 'button';
-    checkBtn.className = 'task-check';
-    checkBtn.setAttribute('aria-label', task.done ? `標記「${task.title}」為未完成` : `標記「${task.title}」為已完成`);
-    checkBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-    checkBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleTaskDone(task.id);
-    });
-
-    const body = document.createElement('div');
-    body.className = 'task-card__body';
-
-    const titleRow = document.createElement('div');
-    titleRow.className = 'task-card__title-row';
-
-    const title = document.createElement('span');
-    title.className = 'task-card__title';
-    title.textContent = task.title;
-    titleRow.appendChild(title);
-
-    const gcalBadge = document.createElement('span');
-    gcalBadge.className = 'task-card__gcal-badge';
-    gcalBadge.textContent = 'G';
-    gcalBadge.title = '與 Google 日曆雙向同步';
-    titleRow.appendChild(gcalBadge);
-
-    const meta = document.createElement('span');
-    meta.className = 'task-card__meta';
-
-    const period = getTaskPeriod(task);
-    if (period && task.startTime && task.endTime) {
-      const periodTag = document.createElement('span');
-      periodTag.className = `task-card__period-tag task-card__period-tag--${period}`;
-      periodTag.textContent = period === 'day' ? '白天' : '晚上';
-      const timeSpan = document.createElement('span');
-      timeSpan.textContent = `${task.startTime}–${task.endTime}`;
-      meta.append(periodTag, timeSpan);
-      if (isTaskOverdue(task)) {
-        const overdueTag = document.createElement('span');
-        overdueTag.className = 'task-card__overdue-tag';
-        overdueTag.textContent = '已逾時';
-        meta.appendChild(overdueTag);
-      }
-    } else {
-      meta.textContent = `${task.minutes} 分鐘`;
+    const clipped = clipTaskToScheduleWindow(task);
+    if (clipped) {
+      rawItems.push({ task, ...clipped });
     }
-
-    body.append(titleRow, meta);
-
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'task-card__edit';
-    editBtn.setAttribute('aria-label', `編輯「${task.title}」`);
-    editBtn.innerHTML = '<svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
-    editBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openTaskDialog(task);
-    });
-
-    li.addEventListener('mouseenter', () => setHighlightedTask(task.id));
-    li.addEventListener('mouseleave', () => setHighlightedTask(null));
-    li.addEventListener('click', () => selectTaskForClock(task.id));
-
-    li.append(checkBtn, body, editBtn);
-    dom.orbitTasks.appendChild(li);
   });
 
-  renderScheduleRings();
-  renderOverdueBanner();
-  renderActiveTaskChip();
-  // 等待卡片排版完成後繪製精準連線
-  window.requestAnimationFrame(renderConnectors);
+  const laidOut = layoutOverlappingScheduleItems(rawItems);
+  dom.scheduleTaskCounter.textContent = `${laidOut.length} 項行程`;
+
+  // 確保有合理的預設選取項目
+  const hasSelected = laidOut.some((item) => item.task.id === state.selectedScheduleTaskId);
+  if (!hasSelected) {
+    const now = new Date();
+    const ongoing = laidOut.find((item) => isTaskOngoing(item.task, now));
+    const upcoming = getNextUpcomingTask(now);
+    const upcomingInList = upcoming && laidOut.find((item) => item.task.id === upcoming.task.id);
+    state.selectedScheduleTaskId =
+      ongoing?.task.id ?? upcomingInList?.task.id ?? laidOut[0]?.task.id ?? null;
+  }
+
+  dom.scheduleBlocks.innerHTML = '';
+
+  laidOut.forEach((item) => {
+    const { task, startMin, endMin, col, colCount } = item;
+    const spanMin = endMin - startMin;
+    const topPct = ((startMin - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+    const heightPct = Math.max(2.2, (spanMin / SCHEDULE_SPAN_MIN) * 100);
+    const widthPct = 100 / colCount;
+    const leftPct = col * widthPct;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'schedule-block';
+    btn.setAttribute('role', 'option');
+    const isSelected = task.id === state.selectedScheduleTaskId;
+    btn.setAttribute('aria-selected', String(isSelected));
+    btn.dataset.taskId = task.id;
+    btn.style.setProperty('--task-color', task.color);
+    btn.style.setProperty('--block-ink', getContrastInkColor(task.color));
+    btn.style.top = `calc(${topPct}% + 2px)`;
+    btn.style.height = `calc(${heightPct}% - 4px)`;
+    btn.style.left = `calc(${leftPct}% + 4px)`;
+    btn.style.width = `calc(${widthPct}% - 8px)`;
+
+    if (isSelected) btn.classList.add('is-selected');
+    if (task.done) btn.classList.add('is-done');
+    if (isTaskOngoing(task)) btn.classList.add('is-ongoing');
+    if (spanMin < 45) {
+      btn.classList.add('is-tiny');
+    } else if (spanMin < 85) {
+      btn.classList.add('is-compact');
+    }
+
+    const startEl = document.createElement('span');
+    startEl.className = 'schedule-block__time schedule-block__time--start';
+    startEl.textContent = task.startTime;
+
+    const titleEl = document.createElement('span');
+    titleEl.className = 'schedule-block__title';
+    titleEl.textContent = task.title;
+
+    const endEl = document.createElement('span');
+    endEl.className = 'schedule-block__time schedule-block__time--end';
+    endEl.textContent = task.endTime;
+
+    btn.append(startEl, titleEl, endEl);
+    btn.addEventListener('click', () => {
+      if (state.selectedScheduleTaskId === task.id) return;
+      exitScheduleInlineEdit();
+      state.selectedScheduleTaskId = task.id;
+      renderScheduleView();
+    });
+
+    dom.scheduleBlocks.appendChild(btn);
+  });
+
+  const selectedTask =
+    laidOut.find((item) => item.task.id === state.selectedScheduleTaskId)?.task ?? null;
+  renderScheduleDetail(selectedTask);
+  updateScheduleNowLine();
+  window.requestAnimationFrame(renderScheduleConnector);
 }
 
 /**
@@ -1712,15 +2323,8 @@ function selectTaskForClock(taskId) {
   if (!task) return;
 
   state.activeTaskId = task.id;
-  if (state.mode !== 'timer') {
-    setMode('timer');
-  }
-  if (!state.timerRunning) {
-    setTimerDuration(task.minutes * 60 * 1000);
-  }
-  renderTasks();
-  updateClockDisplay();
-  showToast(`已載入「${task.title}」（${task.startTime}–${task.endTime}）`);
+  state.selectedScheduleTaskId = task.id;
+  setMode('schedule');
 }
 
 /**
@@ -1788,6 +2392,7 @@ function openTaskDialog(editingTask) {
     dom.taskDialogTitle.textContent = '編輯 Google 日曆行程';
     dom.taskIdInput.value = editingTask.id;
     dom.taskTitleInput.value = editingTask.title;
+    dom.taskDescriptionInput.value = editingTask.description || '';
     dom.taskStartInput.value = editingTask.startTime;
     dom.taskEndInput.value = editingTask.endTime;
     dom.taskMinutesInput.value = String(editingTask.minutes);
@@ -1801,6 +2406,7 @@ function openTaskDialog(editingTask) {
     dom.taskDialogTitle.textContent = '新增至 Google 日曆';
     dom.taskIdInput.value = '';
     dom.taskTitleInput.value = '';
+    dom.taskDescriptionInput.value = '';
     dom.taskStartInput.value = slot.start;
     dom.taskEndInput.value = slot.end;
     dom.taskMinutesInput.value = '30';
@@ -1825,7 +2431,9 @@ function updateGcalUi() {
       ? '日曆已同步'
       : 'Google 日曆';
 
-  dom.quickSyncBtn.hidden = !connected;
+  if (dom.quickSyncBtn) {
+    dom.quickSyncBtn.hidden = !connected;
+  }
   dom.gcalStatusBox.classList.toggle('is-connected', connected);
   dom.gcalBadgeText.textContent = connected ? '已連結' : '尚未連結';
   dom.gcalStatusDetail.textContent = connected
@@ -1859,6 +2467,7 @@ async function pullFromGoogleCalendar(silent = false) {
         startTime: ev.startTime,
         endTime: ev.endTime,
         minutes: ev.minutes,
+        description: ev.description || '',
         color: savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length],
         done: savedMeta ? savedMeta.done : false,
       };
@@ -1940,82 +2549,7 @@ function toggleColorScheme() {
 }
 
 function bindEvents() {
-  dom.modeButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mode = /** @type {ClockMode} */ (btn.dataset.mode);
-      if (mode) setMode(mode);
-    });
-  });
-
-  dom.presetButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mins = Number(btn.dataset.minutes);
-      if (!Number.isNaN(mins) && mins > 0) {
-        setTimerDuration(mins * 60 * 1000);
-      }
-    });
-  });
-
-  dom.customTimeBtn.addEventListener('click', () => {
-    const totalSec = Math.round(state.timerDurationMs / 1000);
-    dom.customMinutesInput.value = String(Math.floor(totalSec / 60));
-    dom.customSecondsInput.value = String(totalSec % 60);
-    dom.customTimeDialog.showModal();
-    dom.customMinutesInput.select();
-  });
-
-  dom.customTimeForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const mins = Math.max(0, Math.min(180, Number(dom.customMinutesInput.value) || 0));
-    const secs = Math.max(0, Math.min(59, Number(dom.customSecondsInput.value) || 0));
-    const totalMs = (mins * 60 + secs) * 1000;
-    if (totalMs <= 0) {
-      showToast('請輸入大於 0 秒的時間');
-      return;
-    }
-    setTimerDuration(totalMs, true);
-    dom.customTimeDialog.close();
-  });
-
-  dom.closeCustomTimeBtn.addEventListener('click', () => dom.customTimeDialog.close());
-  dom.cancelCustomTimeBtn.addEventListener('click', () => dom.customTimeDialog.close());
-
-  dom.startPauseBtn.addEventListener('click', toggleStartPause);
-  dom.resetBtn.addEventListener('click', resetCurrentMode);
-  dom.lapBtn.addEventListener('click', recordLap);
-
-  dom.activeTaskChip.addEventListener('click', () => {
-    state.activeTaskId = null;
-    renderTasks();
-    updateClockDisplay();
-  });
-
-  // 逾時提醒橫幅：「關閉」與「回報已完成」按鈕
-  dom.overdueDismissBtn.addEventListener('click', () => {
-    const taskId = dom.overdueDismissBtn.dataset.taskId;
-    if (!taskId) return;
-    dismissedOverdueIds.add(taskId);
-    renderOverdueBanner();
-  });
-
-  dom.overdueCompleteBtn.addEventListener('click', () => {
-    const taskId = dom.overdueCompleteBtn.dataset.taskId;
-    if (!taskId) return;
-    const task = state.tasks.find((t) => t.id === taskId);
-    toggleTaskDone(taskId);
-    if (task) {
-      showToast(`已回報完成「${task.title}」`);
-    }
-  });
-
   dom.openAddTaskBtn.addEventListener('click', () => openTaskDialog());
-  dom.quickSyncBtn.addEventListener('click', () => pullFromGoogleCalendar(false));
-
-  dom.toggleDoneFilterBtn.addEventListener('click', () => {
-    state.hideDone = !state.hideDone;
-    persistPrefs();
-    renderTasks();
-  });
 
   dom.taskStartInput.addEventListener('change', syncMinutesFromTimeRange);
   dom.taskEndInput.addEventListener('change', syncMinutesFromTimeRange);
@@ -2031,6 +2565,7 @@ function bindEvents() {
     }
 
     const title = dom.taskTitleInput.value.trim();
+    const description = dom.taskDescriptionInput.value.trim();
     const startTime = dom.taskStartInput.value.trim();
     const endTime = dom.taskEndInput.value.trim();
     const minutes = Math.max(1, Math.min(720, Math.round(Number(dom.taskMinutesInput.value) || 30)));
@@ -2056,8 +2591,10 @@ function bindEvents() {
           dateStr: state.selectedDate,
           startTime,
           endTime,
+          description,
         });
         target.title = title;
+        target.description = description;
         target.startTime = startTime;
         target.endTime = endTime;
         target.minutes = minutes;
@@ -2065,9 +2602,6 @@ function bindEvents() {
         taskMetaMap[target.gcalEventId] = { done: target.done, color };
         persistTaskMeta();
 
-        if (state.activeTaskId === target.id && !state.timerRunning) {
-          setTimerDuration(minutes * 60 * 1000);
-        }
         renderTasks();
         updateClockDisplay();
         showToast('已更新並同步至 Google 日曆');
@@ -2081,6 +2615,7 @@ function bindEvents() {
           dateStr: state.selectedDate,
           startTime,
           endTime,
+          description,
         });
         taskMetaMap[gcalEventId] = { done: false, color };
         persistTaskMeta();
@@ -2089,6 +2624,7 @@ function bindEvents() {
           id: `gcal-${gcalEventId}`,
           gcalEventId,
           title,
+          description,
           startTime,
           endTime,
           minutes,
@@ -2203,9 +2739,47 @@ function bindEvents() {
     }
   });
 
+  // 一日行程詳情卡：點擊標題／時間／內容皆可展開內嵌編輯
+  dom.scheduleDetailTitleBtn.addEventListener('click', () => enterScheduleInlineEdit('title'));
+  dom.scheduleDetailTimeBtn.addEventListener('click', () => enterScheduleInlineEdit('time'));
+  dom.scheduleNoteBtn.addEventListener('click', () => enterScheduleInlineEdit('desc'));
+  dom.scheduleInlineCancelBtn.addEventListener('click', exitScheduleInlineEdit);
+  dom.scheduleInlineForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveScheduleInlineEdit();
+  });
+  dom.scheduleInlineForm.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      exitScheduleInlineEdit();
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      saveScheduleInlineEdit();
+    }
+  });
+
+  // 一日行程詳情卡操作按鈕
+  dom.scheduleToggleDoneBtn.addEventListener('click', () => {
+    if (!state.selectedScheduleTaskId) return;
+    toggleTaskDone(state.selectedScheduleTaskId);
+  });
+
+  dom.scheduleEditTaskBtn.addEventListener('click', () => {
+    if (!state.selectedScheduleTaskId) return;
+    enterScheduleInlineEdit('desc');
+  });
+
+  dom.scheduleEmptyActionBtn.addEventListener('click', () => {
+    if (gcal?.isConnected()) {
+      openTaskDialog();
+    } else {
+      openGcalDialog();
+    }
+  });
+
   // 視窗縮放時重新計算連線座標
   window.addEventListener('resize', () => {
-    window.requestAnimationFrame(renderConnectors);
+    window.requestAnimationFrame(renderScheduleConnector);
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -2215,16 +2789,28 @@ function bindEvents() {
   });
 
   attachDialogLightDismissFallback(dom.taskDialog);
-  attachDialogLightDismissFallback(dom.customTimeDialog);
   attachDialogLightDismissFallback(dom.gcalDialog);
 }
 
 function init() {
-  buildDialTicks();
+  buildScheduleGridlines();
   loadPrefsAndMeta();
+  state.mode = 'schedule';
+
+  // 支援以 ?demo=1 預覽範例行程（不影響正常 Google 日曆模式）
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('demo') === '1') {
+    state.tasks = [
+      { id: 'demo-1', gcalEventId: 'demo-1', title: '晨間深度工作', description: '完成核心規格確認與介面草圖整理', startTime: '06:00', endTime: '09:00', minutes: 180, color: '#fbbf24', done: false },
+      { id: 'demo-2', gcalEventId: 'demo-2', title: '產品設計與會議', description: '與設計團隊對齊互動細節與排程', startTime: '09:00', endTime: '12:00', minutes: 180, color: '#34d399', done: false },
+      { id: 'demo-3', gcalEventId: 'demo-3', title: '系統開發與實作', description: '', startTime: '12:00', endTime: '18:00', minutes: 360, color: '#38bdf8', done: false },
+      { id: 'demo-4', gcalEventId: 'demo-4', title: '閱讀與晚間整理', description: '整理今日筆記並規劃明日重點', startTime: '18:00', endTime: '00:00', minutes: 360, color: '#818cf8', done: false },
+    ];
+    state.selectedScheduleTaskId = 'demo-1';
+  }
+
   dom.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
   bindEvents();
-  setMode(state.mode);
   renderTasks();
   updateGcalUi();
   updateClockDisplay();

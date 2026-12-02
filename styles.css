@@ -124,9 +124,9 @@ body {
   position: sticky;
   top: 0;
   z-index: 20;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
   backdrop-filter: blur(16px);
@@ -366,6 +366,11 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 20px;
+}
+
+.orbit-stage[hidden],
+.schedule-stage[hidden] {
+  display: none;
 }
 
 .orbit-track-ring {
@@ -1903,7 +1908,8 @@ body {
 .field input[type="text"],
 .field input[type="number"],
 .field input[type="time"],
-.field input[type="date"] {
+.field input[type="date"],
+.field textarea {
   appearance: none;
   width: 100%;
   padding: 9px 11px;
@@ -1917,7 +1923,14 @@ body {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.field input:focus {
+.field textarea {
+  resize: vertical;
+  line-height: 1.45;
+  min-height: 64px;
+}
+
+.field input:focus,
+.field textarea:focus {
   border-color: var(--accent-start);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -2083,6 +2096,932 @@ body {
 
 .toast[hidden] {
   display: none;
+}
+
+/* ==========================================================================
+   一日行程時間表視圖 (06:00 – 00:00 垂直時間軸 + 右側扇形時鐘詳情卡)
+   ========================================================================== */
+
+.schedule-stage {
+  position: relative;
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 10px 8px 20px;
+  display: grid;
+  grid-template-columns: auto minmax(268px, 356px);
+  align-items: start;
+  justify-content: center;
+  gap: clamp(24px, 3.6vw, 48px);
+}
+
+.schedule-connector-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+  overflow: visible;
+}
+
+.schedule-connector-path {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 55%, transparent));
+  transition: stroke 0.25s ease, opacity 0.25s ease;
+}
+
+.schedule-connector-dot {
+  transition: fill 0.25s ease;
+}
+
+/* 左側時間軸欄位 */
+.schedule-timeline-col {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.schedule-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 0 2px;
+}
+
+.schedule-header__date {
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.schedule-header .task-counter {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.schedule-timeline-wrap {
+  display: grid;
+  grid-template-columns: 52px 142px;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.schedule-axis {
+  position: relative;
+  height: clamp(500px, 68dvh, 660px);
+}
+
+.schedule-axis__label {
+  position: absolute;
+  right: 0;
+  top: var(--pos);
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+
+.schedule-bar {
+  position: relative;
+  height: clamp(500px, 68dvh, 660px);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  overflow: hidden;
+}
+
+.schedule-gridlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.schedule-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.schedule-gridline--major {
+  background: var(--border-strong);
+}
+
+.schedule-blocks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.schedule-block {
+  --task-color: #38bdf8;
+  --block-ink: #ffffff;
+  appearance: none;
+  position: absolute;
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, #ffffff 34%, var(--task-color));
+  border-radius: 9px;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--task-color) 92%, #ffffff 8%),
+    color-mix(in srgb, var(--task-color) 82%, #0f172a 18%)
+  );
+  color: var(--block-ink);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  overflow: hidden;
+  text-align: center;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--task-color) 24%, transparent);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+
+.schedule-block:hover {
+  filter: brightness(1.06);
+  z-index: 3;
+}
+
+.schedule-block:focus-visible {
+  outline: 2px solid var(--accent-start);
+  outline-offset: 2px;
+  z-index: 5;
+}
+
+.schedule-block.is-selected {
+  z-index: 4;
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 8px 24px color-mix(in srgb, var(--task-color) 48%, transparent);
+  filter: brightness(1.04);
+}
+
+.schedule-block.is-ongoing {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.72),
+    0 0 18px color-mix(in srgb, var(--task-color) 55%, transparent);
+}
+
+.schedule-block.is-done {
+  opacity: 0.46;
+  filter: saturate(0.55);
+}
+
+.schedule-block.is-done .schedule-block__title {
+  text-decoration: line-through;
+}
+
+.schedule-block__time {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.1;
+  opacity: 0.88;
+  white-space: nowrap;
+}
+
+.schedule-block__title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: auto 0;
+}
+
+.schedule-block.is-compact {
+  padding: 3px 6px;
+  justify-content: center;
+}
+
+.schedule-block.is-compact .schedule-block__time--end {
+  display: none;
+}
+
+.schedule-block.is-tiny {
+  padding: 2px 5px;
+  justify-content: center;
+}
+
+.schedule-block.is-tiny .schedule-block__time {
+  display: none;
+}
+
+.schedule-block.is-tiny .schedule-block__title {
+  font-size: 0.76rem;
+  -webkit-line-clamp: 1;
+}
+
+/* 目前時刻指示線 */
+.schedule-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #f43f5e;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.75);
+  z-index: 5;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.schedule-now-line__badge {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: #f43f5e;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.45);
+}
+
+/* 右側詳情卡 */
+.schedule-detail-col {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.schedule-detail-card {
+  --detail-color: var(--accent-start);
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  padding: 18px 20px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-dial);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.schedule-detail-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 96px;
+  background: radial-gradient(
+    ellipse at 50% -20%,
+    color-mix(in srgb, var(--detail-color) 22%, transparent) 0%,
+    transparent 72%
+  );
+  pointer-events: none;
+}
+
+.schedule-detail-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.schedule-detail-content[hidden],
+.schedule-detail-empty[hidden] {
+  display: none;
+}
+
+.schedule-clock-wrap {
+  width: 174px;
+  height: 174px;
+  display: grid;
+  place-items: center;
+}
+
+.schedule-clock-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.schedule-clock__ring {
+  fill: color-mix(in srgb, var(--surface-strong) 82%, transparent);
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+
+/* 簡約桌上型鬧鐘外觀元件 */
+.alarm-clock__shadow {
+  fill: light-dark(rgba(15, 23, 42, 0.1), rgba(0, 0, 0, 0.36));
+  filter: blur(3px);
+}
+
+.alarm-clock__bezel {
+  fill: light-dark(rgba(255, 255, 255, 0.92), rgba(30, 41, 64, 0.92));
+  stroke: light-dark(rgba(15, 23, 42, 0.2), rgba(203, 213, 225, 0.32));
+  stroke-width: 3.2;
+}
+
+.alarm-clock__bell {
+  fill: light-dark(rgba(241, 245, 249, 0.95), rgba(51, 65, 92, 0.92));
+  stroke: light-dark(rgba(15, 23, 42, 0.24), rgba(203, 213, 225, 0.38));
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.alarm-clock__stem {
+  stroke: light-dark(rgba(15, 23, 42, 0.28), rgba(203, 213, 225, 0.42));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.alarm-clock__foot {
+  stroke: light-dark(rgba(15, 23, 42, 0.32), rgba(203, 213, 225, 0.46));
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.alarm-clock__knob {
+  fill: light-dark(rgba(226, 232, 240, 0.95), rgba(71, 85, 114, 0.95));
+  stroke: light-dark(rgba(15, 23, 42, 0.26), rgba(203, 213, 225, 0.42));
+  stroke-width: 1.8;
+}
+
+.alarm-clock__center-badge {
+  fill: var(--surface-strong);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.16));
+}
+
+.alarm-clock__sun {
+  fill: light-dark(#f59e0b, #fbbf24);
+  stroke: light-dark(#f59e0b, #fbbf24);
+  stroke-linecap: round;
+}
+
+.alarm-clock__moon {
+  fill: light-dark(#6366f1, #a5b4fc);
+}
+
+.schedule-clock__tick {
+  stroke: var(--text-muted);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.65;
+}
+
+.schedule-clock__tick--minute {
+  stroke: var(--text-muted);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.36;
+}
+
+.schedule-clock__tick--major {
+  stroke: var(--text-secondary);
+  stroke-width: 1.9;
+  opacity: 0.9;
+}
+
+.schedule-clock__sector {
+  transition: d 0.25s ease, fill 0.25s ease, stroke 0.25s ease;
+}
+
+.schedule-clock__label {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+}
+
+.schedule-clock__label--active {
+  fill: var(--text-primary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.alarm-clock__hand {
+  stroke-linecap: round;
+}
+
+.alarm-clock__hand--hour {
+  stroke: var(--text-primary);
+  stroke-width: 3.2;
+}
+
+.alarm-clock__hand--minute {
+  stroke: var(--text-primary);
+  stroke-width: 2.1;
+  opacity: 0.92;
+}
+
+.alarm-clock__hand--second {
+  stroke: #f43f5e;
+  stroke-width: 1.25;
+}
+
+.schedule-detail-info {
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.schedule-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.schedule-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.schedule-badge--ongoing {
+  background: color-mix(in srgb, var(--detail-color) 18%, transparent);
+  border-color: color-mix(in srgb, var(--detail-color) 45%, transparent);
+  color: var(--text-primary);
+}
+
+.schedule-badge--done {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  color: var(--success);
+}
+
+.schedule-badge--overdue {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  color: var(--danger);
+}
+
+.schedule-detail-title-btn,
+.schedule-detail-time-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  max-width: 100%;
+  transition: background-color 0.16s ease;
+}
+
+.schedule-detail-title-btn:hover,
+.schedule-detail-time-btn:hover {
+  background: color-mix(in srgb, var(--detail-color) 12%, transparent);
+}
+
+.schedule-detail-title {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.schedule-detail-time {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.schedule-detail-remaining {
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-detail-remaining.is-ongoing {
+  color: var(--detail-color);
+}
+
+.schedule-detail-remaining.is-upcoming {
+  color: var(--accent-start);
+}
+
+.schedule-detail-remaining.is-done {
+  color: var(--success);
+}
+
+.schedule-detail-remaining.is-ended {
+  color: var(--danger);
+}
+
+.schedule-clock__now-halo {
+  fill: #f43f5e;
+  opacity: 0.26;
+}
+
+.schedule-clock__now-dot {
+  fill: #f43f5e;
+  stroke: var(--surface-strong);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.75));
+}
+
+/* 可點擊展開編輯的任務內容／備註框 */
+.schedule-note-box {
+  appearance: none;
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-strong) 55%, transparent);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.schedule-note-box:hover {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--detail-color) 55%, var(--border-strong));
+  background: var(--surface-hover);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--detail-color) 14%, transparent);
+}
+
+.schedule-note-box__text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.schedule-note-box.is-empty .schedule-note-box__text {
+  color: var(--text-muted);
+}
+
+.schedule-note-box__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-muted);
+  opacity: 0.72;
+  transition: color 0.18s ease, opacity 0.18s ease;
+}
+
+.schedule-note-box:hover .schedule-note-box__icon {
+  color: var(--text-primary);
+  opacity: 1;
+}
+
+/* 卡片內嵌編輯表單 */
+.schedule-inline-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.schedule-inline-form[hidden],
+.schedule-detail-info[hidden],
+.schedule-detail-actions[hidden] {
+  display: none;
+}
+
+.schedule-inline-form .field {
+  gap: 4px;
+}
+
+.schedule-inline-form .field label {
+  font-size: 0.72rem;
+}
+
+.schedule-inline-form input[type="text"],
+.schedule-inline-form input[type="time"],
+.schedule-inline-form textarea {
+  padding: 7px 9px;
+  font-size: 0.84rem;
+}
+
+.schedule-inline-form textarea {
+  min-height: 68px;
+}
+
+.schedule-inline-form__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.schedule-inline-form__footer .ctrl-btn {
+  padding: 7px 14px;
+  font-size: 0.8rem;
+}
+
+.schedule-detail-card.is-editing .schedule-clock-wrap {
+  width: 108px;
+  height: 108px;
+}
+
+.schedule-detail-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.schedule-detail-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.schedule-detail-actions .ctrl-btn {
+  padding: 7px 14px;
+  font-size: 0.82rem;
+}
+
+/* 空狀態 */
+.schedule-detail-empty {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 10px 6px;
+}
+
+.schedule-detail-empty__clock {
+  width: 82px;
+  height: 82px;
+  color: var(--text-secondary);
+}
+
+.schedule-detail-empty__title {
+  margin: 2px 0 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.schedule-detail-empty__desc {
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  max-width: 240px;
+}
+
+/* 響應式：iPad 直向與手機橫向（保持並排且完整呈現於畫面內） */
+@media (max-width: 820px) {
+  .schedule-stage {
+    grid-template-columns: auto minmax(236px, 300px);
+    gap: 20px;
+    padding: 4px 4px 16px;
+  }
+
+  .schedule-header {
+    width: 100%;
+  }
+
+  .schedule-timeline-wrap {
+    grid-template-columns: 46px 124px;
+    gap: 10px;
+  }
+
+  .schedule-axis,
+  .schedule-bar {
+    height: clamp(320px, 70dvh, 560px);
+  }
+
+  .schedule-detail-card {
+    padding: 15px 16px;
+  }
+
+  .schedule-clock-wrap {
+    width: 154px;
+    height: 154px;
+  }
+}
+
+/* 手機橫向等矮螢幕：縮小高度讓時間條與右側詳情卡一次完整呈現 */
+@media (max-height: 520px) and (min-width: 561px) {
+  .schedule-stage {
+    grid-template-columns: auto minmax(232px, 290px);
+    gap: 20px;
+    padding: 0 4px 8px;
+  }
+
+  .schedule-timeline-col {
+    gap: 6px;
+  }
+
+  .schedule-detail-col {
+    gap: 8px;
+  }
+
+  .schedule-header {
+    width: 100%;
+    max-width: none;
+    gap: 6px;
+  }
+
+  .schedule-header__date {
+    font-size: 1.1rem;
+  }
+
+  .schedule-header .task-counter {
+    font-size: 0.68rem;
+    padding: 2px 7px;
+  }
+
+  .schedule-timeline-wrap {
+    grid-template-columns: 44px 120px;
+    gap: 8px;
+  }
+
+  .schedule-axis,
+  .schedule-bar {
+    height: clamp(220px, calc(100dvh - 118px), 360px);
+  }
+
+  .schedule-axis__label {
+    font-size: 0.74rem;
+  }
+
+  .schedule-block {
+    padding: 2px 6px;
+    justify-content: center;
+  }
+
+  .schedule-block__title {
+    font-size: 0.75rem;
+    -webkit-line-clamp: 1;
+  }
+
+  .schedule-block__time {
+    display: none;
+  }
+
+  .schedule-detail-card {
+    padding: 12px 14px;
+  }
+
+  .schedule-detail-content {
+    gap: 6px;
+  }
+
+  .schedule-clock-wrap {
+    width: 124px;
+    height: 124px;
+  }
+
+  .schedule-detail-title,
+  .schedule-detail-remaining {
+    font-size: 1.1rem;
+  }
+
+  .schedule-detail-time {
+    font-size: 0.78rem;
+  }
+
+  .schedule-detail-card.is-editing .schedule-clock-wrap {
+    display: none;
+  }
+
+  .schedule-note-box {
+    padding: 6px 8px;
+    font-size: 0.76rem;
+  }
+
+  .schedule-note-box__text {
+    max-height: 44px;
+  }
+
+  .schedule-detail-sub {
+    display: none;
+  }
+
+  .schedule-detail-actions {
+    padding-top: 8px;
+  }
+
+  .schedule-detail-actions .ctrl-btn {
+    padding: 6px 11px;
+    font-size: 0.78rem;
+  }
+}
+
+/* 手機直向窄螢幕：改為上下排列 */
+@media (max-width: 560px) {
+  .schedule-stage {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding-top: 4px;
+  }
+
+  .schedule-connector-svg {
+    display: none;
+  }
+
+  .schedule-timeline-col {
+    align-items: center;
+  }
+
+  .schedule-header {
+    max-width: 360px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .schedule-timeline-wrap {
+    grid-template-columns: 50px 140px;
+    gap: 10px;
+  }
+
+  .schedule-axis,
+  .schedule-bar {
+    height: 440px;
+  }
+
+  .schedule-detail-card {
+    max-width: 360px;
+    margin: 0 auto;
+    padding: 18px 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

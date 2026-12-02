@@ -26,20 +26,8 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand__dot" aria-hidden="true"></span>
-      <span class="brand__name">Orbit Timer</span>
+      <span class="brand__name">Orbit Schedule</span>
     </div>
-
-    <nav class="mode-switcher" role="tablist" aria-label="計時模式切換">
-      <button type="button" class="mode-switcher__btn" role="tab" data-mode="clock" aria-selected="false">
-        即時時鐘
-      </button>
-      <button type="button" class="mode-switcher__btn is-active" role="tab" data-mode="timer" aria-selected="true">
-        倒數計時
-      </button>
-      <button type="button" class="mode-switcher__btn" role="tab" data-mode="stopwatch" aria-selected="false">
-        正向碼錶
-      </button>
-    </nav>
 
     <div class="topbar__actions">
       <button type="button" class="gcal-pill" id="gcalStatusBtn" aria-label="Google 日曆同步設定">
@@ -95,143 +83,120 @@
   </header>
 
   <main class="workspace">
-    <section class="orbit-stage" id="orbitStage" aria-label="中央時鐘、日夜雙環與外圍待辦軌道">
-      <!-- 桌面／iPad 寬螢幕外圍虛線軌道環 -->
-      <div class="orbit-track-ring" aria-hidden="true"></div>
-      <div class="orbit-track-ring orbit-track-ring--outer" aria-hidden="true"></div>
+    <!-- 一日行程時間表視圖 (06:00 – 00:00) -->
+    <section class="schedule-stage" id="scheduleStage" aria-label="一日行程垂直時間表與任務詳情">
+      <!-- 選中色塊與右側詳情卡之間的動態引導連線層 -->
+      <svg class="schedule-connector-svg" id="scheduleConnectorSvg" aria-hidden="true"></svg>
 
-      <!-- 雙環弧段與外圍待辦卡片之間的彩色連線層 -->
-      <svg class="connector-svg" id="connectorSvg" aria-hidden="true"></svg>
-
-      <!-- 中央時鐘與日夜雙環核心 -->
-      <div class="clock-core" id="clockCore">
-        <!-- 距下一個任務開始倒數（顯示於圖形正上方，不擋住鐘面文字） -->
-        <div class="next-task-banner" id="nextTaskBanner" role="status" aria-live="off" hidden>
-          <span class="next-task-banner__dot" id="nextTaskDot" aria-hidden="true"></span>
-          <span class="next-task-banner__label" id="nextTaskLabel"></span>
-          <strong class="next-task-banner__time" id="nextTaskCountdown"></strong>
-        </div>
-
-        <!-- 逾時未回報進度提醒（顯示於圖形正上方） -->
-        <div class="overdue-banner" id="overdueBanner" role="status" aria-live="polite" hidden>
-          <span class="overdue-banner__dot" aria-hidden="true"></span>
-          <span class="overdue-banner__text" id="overdueBannerText"></span>
-          <div class="overdue-banner__actions">
-            <button type="button" class="overdue-banner__btn overdue-banner__btn--ghost" id="overdueDismissBtn">關閉</button>
-            <button type="button" class="overdue-banner__btn" id="overdueCompleteBtn">回報已完成</button>
-          </div>
-        </div>
-
-        <div class="clock-dial" id="clockDial">
-          <svg class="dial-svg" viewBox="0 0 540 540" aria-label="日夜雙環工作時間分佈與中央時鐘">
-            <defs>
-              <linearGradient id="progressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="var(--accent-start)"/>
-                <stop offset="100%" stop-color="var(--accent-end)"/>
-              </linearGradient>
-              <filter id="nowGlow" x="-40%" y="-40%" width="180%" height="180%">
-                <feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#f43f5e" flood-opacity="0.75"/>
-              </filter>
-            </defs>
-
-            <!-- 最外框：包裹整個雙環的極細外圈與 60 格時鐘刻度 -->
-            <circle class="outer-bezel-ring" cx="270" cy="270" r="266"/>
-            <g id="dialTicks" class="dial-ticks" aria-hidden="true"></g>
-
-            <!-- 1. 外圈底軌：白天 (06:00 - 18:00) -->
-            <circle class="schedule-track schedule-track--day" cx="270" cy="270" r="212"/>
-            <!-- 2. 內圈底軌：晚上 (18:00 - 06:00) -->
-            <circle class="schedule-track schedule-track--night" cx="270" cy="270" r="164"/>
-
-            <!-- 內圈睡眠時段（晚上 23:00 - 早上 06:00） -->
-            <g id="sleepZoneGroup" class="sleep-zone" aria-label="睡眠時段 23:00 至 06:00"></g>
-
-            <!-- 動態繪製的白天／晚上每小時數字（不重複繪製內圈刻度，保持畫面整潔） -->
-            <g id="ringLabelsGroup" class="ring-hour-labels" aria-hidden="true"></g>
-
-            <!-- 執行中任務的 1/4 透明扇形（從弧段連接至時鐘圓心） -->
-            <g id="ongoingSectorsGroup" class="ongoing-sectors" aria-hidden="true"></g>
-
-            <!-- 動態繪製的白天／晚上工作時間弧段與跨日夜橋接線 -->
-            <g id="crossBridgeGroup" class="cross-bridges"></g>
-            <g id="dayArcsGroup" class="schedule-arcs"></g>
-            <g id="nightArcsGroup" class="schedule-arcs"></g>
-
-            <!-- 目前時刻顯眼的 NOW 徽章圖示（含從時針針頭延伸指向 NOW 的虛線） -->
-            <g id="nowMarkerGroup" class="now-marker" aria-hidden="true">
-              <line id="nowRayLine" class="now-marker__ray" x1="270" y1="186" x2="270" y2="70"/>
-              <line id="nowMarkerTick" class="now-marker__tick" x1="270" y1="58" x2="270" y2="74"/>
-              <g id="nowBadge" class="now-marker__badge" transform="translate(270, 58)">
-                <rect class="now-marker__pulse" x="-21" y="-11" width="42" height="22" rx="11"/>
-                <rect class="now-marker__pill" x="-20" y="-10" width="40" height="20" rx="10" filter="url(#nowGlow)"/>
-                <text class="now-marker__text" x="0" y="3.8" text-anchor="middle">NOW</text>
-              </g>
-            </g>
-
-            <!-- 計時進度環（僅倒數／碼錶顯示，即時時鐘完全無內層圓框） -->
-            <circle class="dial-progress-bg" cx="270" cy="270" r="144"/>
-            <circle class="dial-progress-fg" id="dialProgressFg" cx="270" cy="270" r="144"/>
-
-            <!-- 類比指針（即時時鐘模式顯示） -->
-            <g class="analog-hands" id="analogHands">
-              <line class="hand hand--hour" id="hourHand" x1="270" y1="270" x2="270" y2="186"/>
-              <line class="hand hand--minute" id="minuteHand" x1="270" y1="270" x2="270" y2="148"/>
-              <line class="hand hand--second" id="secondHand" x1="270" y1="296" x2="270" y2="138"/>
-              <circle class="hand-cap" cx="270" cy="270" r="6"/>
-            </g>
-          </svg>
-
-          <!-- 滑鼠移到弧段時的浮動標籤 -->
-          <div class="arc-tooltip" id="arcTooltip" hidden></div>
-
-          <div class="dial-content">
-            <div class="dial-meta" id="dialMeta">倒數計時</div>
-            <div class="dial-time" id="dialTime" aria-live="off">25:00</div>
-            <div class="dial-sub" id="dialSub">點擊環上時段或外圍待辦</div>
-
-            <!-- 目前進行中的待辦膠囊 -->
-            <button type="button" class="active-task-chip" id="activeTaskChip" hidden>
-              <span class="active-task-chip__dot" id="activeTaskDot"></span>
-              <span class="active-task-chip__text" id="activeTaskText"></span>
-              <span class="active-task-chip__clear" title="取消指派" aria-label="取消指派">×</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 計時器控制列 -->
-        <div class="clock-controls" id="clockControls">
-          <div class="preset-row" id="timerPresets" aria-label="快捷倒數時間">
-            <button type="button" class="preset-btn" data-minutes="5">5 分</button>
-            <button type="button" class="preset-btn" data-minutes="15">15 分</button>
-            <button type="button" class="preset-btn is-selected" data-minutes="25">25 分</button>
-            <button type="button" class="preset-btn" data-minutes="45">45 分</button>
-            <button type="button" class="preset-btn" id="customTimeBtn">自訂</button>
+      <!-- 左側：垂直時間軸 (06:00 – 00:00) -->
+      <div class="schedule-timeline-col">
+        <div class="schedule-timeline-wrap">
+          <div class="schedule-axis" aria-hidden="true">
+            <span class="schedule-axis__label" style="--pos: 0%">06:00</span>
+            <span class="schedule-axis__label" style="--pos: 33.3333%">12:00</span>
+            <span class="schedule-axis__label" style="--pos: 66.6667%">18:00</span>
+            <span class="schedule-axis__label" style="--pos: 100%">00:00</span>
           </div>
 
-          <div class="action-row" id="actionRow">
-            <button type="button" class="ctrl-btn ctrl-btn--secondary" id="resetBtn">重設</button>
-            <button type="button" class="ctrl-btn ctrl-btn--primary" id="startPauseBtn">開始</button>
-            <button type="button" class="ctrl-btn ctrl-btn--secondary" id="lapBtn" hidden>計次</button>
+          <div class="schedule-bar" id="scheduleBar" role="listbox" aria-label="06:00 至 00:00 行程時間條">
+            <div class="schedule-gridlines" id="scheduleGridlines" aria-hidden="true"></div>
+            <div class="schedule-blocks" id="scheduleBlocks"></div>
+            <div class="schedule-now-line" id="scheduleNowLine" hidden aria-hidden="true">
+              <span class="schedule-now-line__badge">NOW</span>
+            </div>
           </div>
-
-          <ol class="laps-list" id="lapsList" hidden aria-label="碼錶計次紀錄"></ol>
         </div>
       </div>
 
-      <!-- 外圍待辦事項標題與工具 -->
-      <div class="orbit-tasks-header">
-        <div class="orbit-tasks-header__title">
-          <h2>今日待辦與行程</h2>
-          <span class="task-counter" id="taskCounter">0 / 0</span>
+      <!-- 右側：日期標題（與 06:00 頂緣切齊）與選中任務詳情卡 -->
+      <aside class="schedule-detail-col" aria-label="選取行程詳情">
+        <div class="schedule-header">
+          <div class="schedule-header__date" id="scheduleDateLabel">今日行程</div>
+          <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
         </div>
-        <div class="orbit-tasks-header__tools">
-          <button type="button" class="text-btn" id="quickSyncBtn" hidden>立即同步</button>
-          <button type="button" class="text-btn" id="toggleDoneFilterBtn">隱藏已完成</button>
-          <button type="button" class="text-btn" id="clearDoneBtn">清除已完成</button>
-        </div>
-      </div>
 
-      <ul class="orbit-tasks" id="orbitTasks" aria-label="待辦事項軌道清單"></ul>
+        <div class="schedule-detail-card" id="scheduleDetailCard">
+          <div class="schedule-detail-content" id="scheduleDetailContent" hidden>
+            <div class="schedule-clock-wrap">
+              <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="0 0 220 230" role="img" aria-label="簡約桌上型鬧鐘任務時段圖"></svg>
+            </div>
+
+            <div class="schedule-detail-info" id="scheduleDetailView">
+              <div class="schedule-detail-badges" id="scheduleDetailBadges"></div>
+              <button type="button" class="schedule-detail-title-btn" id="scheduleDetailTitleBtn" title="點擊編輯任務名稱">
+                <h2 class="schedule-detail-title" id="scheduleDetailTitle">任務名稱</h2>
+              </button>
+              <button type="button" class="schedule-detail-time-btn" id="scheduleDetailTimeBtn" title="點擊編輯時間區間">
+                <span class="schedule-detail-time" id="scheduleDetailTime">06:00 – 09:00 · 3 小時</span>
+              </button>
+              <div class="schedule-detail-remaining" id="scheduleDetailRemaining" aria-live="off"></div>
+              <button type="button" class="schedule-note-box" id="scheduleNoteBtn" title="點擊編輯任務內容與備註">
+                <span class="schedule-note-box__text" id="scheduleNoteText">點擊新增任務內容或備註…</span>
+                <svg class="schedule-note-box__icon icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>
+              <p class="schedule-detail-sub" id="scheduleDetailSub"></p>
+            </div>
+
+            <!-- 內嵌編輯表單（點擊任務框內容展開） -->
+            <form class="schedule-inline-form" id="scheduleInlineForm" hidden>
+              <div class="field">
+                <label for="scheduleInlineTitle">任務名稱</label>
+                <input type="text" id="scheduleInlineTitle" maxlength="50" required>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="scheduleInlineStart">開始</label>
+                  <input type="time" id="scheduleInlineStart" required>
+                </div>
+                <div class="field">
+                  <label for="scheduleInlineEnd">結束</label>
+                  <input type="time" id="scheduleInlineEnd" required>
+                </div>
+              </div>
+              <div class="field">
+                <label for="scheduleInlineDesc">任務內容／備註（與 Google 日曆說明同步）</label>
+                <textarea id="scheduleInlineDesc" rows="3" maxlength="1000" placeholder="輸入待辦細項、會議連結或筆記…"></textarea>
+              </div>
+              <div class="schedule-inline-form__footer">
+                <button type="button" class="ctrl-btn ctrl-btn--secondary" id="scheduleInlineCancelBtn">取消</button>
+                <button type="submit" class="ctrl-btn ctrl-btn--primary" id="scheduleInlineSaveBtn">儲存並同步</button>
+              </div>
+            </form>
+
+            <div class="schedule-detail-actions" id="scheduleDetailActions">
+              <button type="button" class="ctrl-btn ctrl-btn--secondary" id="scheduleToggleDoneBtn">標記完成</button>
+              <button type="button" class="icon-btn" id="scheduleEditTaskBtn" title="編輯行程" aria-label="編輯行程">
+                <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="schedule-detail-empty" id="scheduleDetailEmpty">
+            <div class="schedule-detail-empty__clock" aria-hidden="true">
+              <svg viewBox="0 0 120 126" fill="none">
+                <path d="M27 30 A13 13 0 0 1 46 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
+                <path d="M93 30 A13 13 0 0 0 74 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
+                <line x1="60" y1="16" x2="60" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+                <line x1="36" y1="103" x2="29" y2="114" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+                <line x1="84" y1="103" x2="91" y2="114" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+                <circle cx="60" cy="64" r="42" stroke="currentColor" stroke-width="2.2" opacity="0.32"/>
+                <line x1="60" y1="64" x2="60" y2="38" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+                <line x1="60" y1="64" x2="78" y2="64" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+                <circle cx="60" cy="64" r="3.5" fill="currentColor" opacity="0.5"/>
+              </svg>
+            </div>
+            <h2 class="schedule-detail-empty__title" id="scheduleEmptyTitle">尚無排定行程</h2>
+            <p class="schedule-detail-empty__desc" id="scheduleEmptyDesc">請先連結 Google 日曆同步今日行程，或點選右上角「新增待辦」建立時間區塊。</p>
+            <button type="button" class="ctrl-btn ctrl-btn--primary" id="scheduleEmptyActionBtn">連結 Google 日曆</button>
+          </div>
+        </div>
+      </aside>
     </section>
   </main>
 
@@ -253,6 +218,11 @@
       <div class="field">
         <label for="taskTitleInput">事項名稱</label>
         <input type="text" id="taskTitleInput" maxlength="50" placeholder="例如：整理會議紀錄、傍晚運動" required>
+      </div>
+
+      <div class="field">
+        <label for="taskDescriptionInput">任務內容／備註（選填）</label>
+        <textarea id="taskDescriptionInput" rows="2" maxlength="1000" placeholder="輸入細項、連結或筆記，將同步至 Google 日曆說明"></textarea>
       </div>
 
       <div class="field-row">
@@ -308,39 +278,6 @@
         <div class="modal__footer-right">
           <button type="button" class="ctrl-btn ctrl-btn--secondary" id="cancelTaskDialogBtn">取消</button>
           <button type="submit" class="ctrl-btn ctrl-btn--primary" id="saveTaskBtn">儲存</button>
-        </div>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- 自訂倒數時間 Dialog -->
-  <dialog id="customTimeDialog" class="modal modal--sm" closedby="any" aria-labelledby="customTimeTitle">
-    <form method="dialog" class="modal__form" id="customTimeForm">
-      <div class="modal__header">
-        <h2 id="customTimeTitle">自訂倒數時間</h2>
-        <button type="button" class="icon-btn icon-btn--ghost" id="closeCustomTimeBtn" aria-label="關閉視窗">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-
-      <div class="field-row">
-        <div class="field">
-          <label for="customMinutesInput">分鐘</label>
-          <input type="number" id="customMinutesInput" min="0" max="180" value="25" required>
-        </div>
-        <div class="field">
-          <label for="customSecondsInput">秒數</label>
-          <input type="number" id="customSecondsInput" min="0" max="59" value="0" required>
-        </div>
-      </div>
-
-      <div class="modal__footer">
-        <div class="modal__footer-right">
-          <button type="button" class="ctrl-btn ctrl-btn--secondary" id="cancelCustomTimeBtn">取消</button>
-          <button type="submit" class="ctrl-btn ctrl-btn--primary">套用</button>
         </div>
       </div>
     </form>
