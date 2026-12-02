@@ -15,6 +15,8 @@
  * @property {string} startTime - 開始時間 HH:MM
  * @property {string} endTime - 結束時間 HH:MM
  * @property {string} [description] - 任務內容／備註（與 Google 日曆說明同步）
+ * @property {string} [htmlLink] - Google 日曆／工作原始連結
+ * @property {string} [eventType] - Google 日曆事件型態
  */
 
 /**
@@ -222,6 +224,7 @@ const dom = {
   scheduleDetailRemaining: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailRemaining')),
   scheduleNoteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteBtn')),
   scheduleNoteText: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteText')),
+  scheduleExternalLink: /** @type {HTMLAnchorElement} */ (document.getElementById('scheduleExternalLink')),
   scheduleInlineForm: /** @type {HTMLFormElement} */ (document.getElementById('scheduleInlineForm')),
   scheduleInlineTitle: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineTitle')),
   scheduleInlineStart: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineStart')),
@@ -1906,7 +1909,7 @@ function formatCountdownHuman(diffMs) {
 }
 
 /**
- * 更新右側任務框中「時間區間下方」的剩餘時間文字
+ * 更新右側任務框中「標題下方」的兩行倒數狀態文字（上行：狀態、下行：時間）
  * @param {OrbitTask} task
  * @param {Date} [now=new Date()]
  */
@@ -1916,8 +1919,26 @@ function updateScheduleRemainingText(task, now = new Date()) {
 
   el.classList.remove('is-ongoing', 'is-upcoming', 'is-done', 'is-ended');
 
+  /**
+   * @param {string} statusText
+   * @param {string} [timeText]
+   */
+  const renderLines = (statusText, timeText = '') => {
+    el.innerHTML = '';
+    const line1 = document.createElement('span');
+    line1.className = 'schedule-remaining__status';
+    line1.textContent = statusText;
+    el.appendChild(line1);
+    if (timeText) {
+      const line2 = document.createElement('span');
+      line2.className = 'schedule-remaining__time';
+      line2.textContent = timeText;
+      el.appendChild(line2);
+    }
+  };
+
   if (task.done) {
-    el.textContent = '已完成';
+    renderLines('已完成');
     el.classList.add('is-done');
     return;
   }
@@ -1925,7 +1946,7 @@ function updateScheduleRemainingText(task, now = new Date()) {
   const startMin = parseTimeToMinutes(task.startTime);
   const endMin = parseTimeToMinutes(task.endTime);
   if (startMin === null || endMin === null) {
-    el.textContent = '';
+    el.innerHTML = '';
     return;
   }
 
@@ -1937,13 +1958,13 @@ function updateScheduleRemainingText(task, now = new Date()) {
 
   const nowMs = now.getTime();
   if (nowMs >= startDate.getTime() && nowMs < endDate.getTime()) {
-    el.textContent = `剩餘時間 ${formatCountdownHuman(endDate.getTime() - nowMs)}`;
+    renderLines('進行中', `剩餘時間 ${formatCountdownHuman(endDate.getTime() - nowMs)}`);
     el.classList.add('is-ongoing');
   } else if (nowMs < startDate.getTime()) {
-    el.textContent = `尚未開始 · 距開始 ${formatCountdownHuman(startDate.getTime() - nowMs)}`;
+    renderLines('尚未開始', `距開始還有 ${formatCountdownHuman(startDate.getTime() - nowMs)}`);
     el.classList.add('is-upcoming');
   } else {
-    el.textContent = `已結束 · 逾時 ${formatCountdownHuman(nowMs - endDate.getTime())}`;
+    renderLines('已結束', `逾時 ${formatCountdownHuman(nowMs - endDate.getTime())}`);
     el.classList.add('is-ended');
   }
 }
@@ -2095,12 +2116,30 @@ function renderScheduleDetail(task) {
   updateScheduleRemainingText(task);
 
   const desc = (task.description || '').trim();
+  const urlMatch = desc.match(/https?:\/\/[^\s<>"']+/i);
+  const isGoogleTaskItem =
+    /tasks\.google\.com|Google\s*Tasks|如需編輯|如要編輯/i.test(desc) ||
+    (task.eventType && task.eventType !== 'default');
+
   if (desc) {
-    dom.scheduleNoteText.textContent = desc;
+    const cleanedDesc = isGoogleTaskItem && urlMatch
+      ? desc.replace(urlMatch[0], '').replace(/[:：\s]+$/, '').trim()
+      : desc;
+    dom.scheduleNoteText.textContent = cleanedDesc || desc;
     dom.scheduleNoteBtn.classList.remove('is-empty');
   } else {
     dom.scheduleNoteText.textContent = '點擊新增任務內容或備註…';
     dom.scheduleNoteBtn.classList.add('is-empty');
+  }
+
+  if (dom.scheduleExternalLink) {
+    const editUrl = urlMatch ? urlMatch[0] : (isGoogleTaskItem ? (task.htmlLink || 'https://tasks.google.com/') : '');
+    if (editUrl) {
+      dom.scheduleExternalLink.href = editUrl;
+      dom.scheduleExternalLink.hidden = false;
+    } else {
+      dom.scheduleExternalLink.hidden = true;
+    }
   }
 
   // 狀態標籤（白天／晚上改由鬧鐘中央太陽／月亮圖示呈現）
@@ -2673,6 +2712,8 @@ async function pullFromGoogleCalendar(silent = false) {
         endTime: ev.endTime,
         minutes: ev.minutes,
         description: ev.description || '',
+        htmlLink: ev.htmlLink || '',
+        eventType: ev.eventType || 'default',
         color: savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length],
         done: savedMeta ? savedMeta.done : false,
       };

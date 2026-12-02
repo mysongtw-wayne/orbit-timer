@@ -32,6 +32,8 @@ const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/
  * @property {string} endTime - HH:MM
  * @property {number} minutes
  * @property {string} description
+ * @property {string} htmlLink
+ * @property {string} eventType
  */
 
 class GoogleCalendarSync {
@@ -431,6 +433,8 @@ class GoogleCalendarSync {
         endTime,
         minutes: diffMins,
         description: typeof item.description === 'string' ? item.description : '',
+        htmlLink: typeof item.htmlLink === 'string' ? item.htmlLink : '',
+        eventType: typeof item.eventType === 'string' ? item.eventType : 'default',
       });
     }
     return result;
