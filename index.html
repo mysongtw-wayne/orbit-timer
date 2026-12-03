@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261202-10">
+  <link rel="stylesheet" href="./styles.css?v=20261203-11">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -206,7 +206,7 @@
       </aside>
     </section>
 
-    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.10</footer>
+    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.11</footer>
   </main>
 
   <!-- 新增／編輯待辦事項 Dialog -->
@@ -347,10 +347,52 @@
     </div>
   </dialog>
 
+  <!-- 長按時間條色塊：快速調整任務時間 Dialog -->
+  <dialog id="quickTimeDialog" class="modal modal--sm" aria-labelledby="quickTimeDialogTitle">
+    <form method="dialog" class="modal__form" id="quickTimeForm">
+      <div class="modal__header">
+        <h2 id="quickTimeDialogTitle">調整任務時間</h2>
+        <button type="button" class="icon-btn icon-btn--ghost" id="closeQuickTimeDialogBtn" aria-label="關閉視窗">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <p class="quick-time-task-name" id="quickTimeTaskTitle">任務名稱</p>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="quickTimeStartInput">開始時間</label>
+          <input type="time" id="quickTimeStartInput" required>
+        </div>
+        <div class="field">
+          <label for="quickTimeEndInput">結束時間</label>
+          <input type="time" id="quickTimeEndInput" required>
+        </div>
+      </div>
+
+      <div class="quick-time-chips" role="group" aria-label="快捷平移時間">
+        <button type="button" class="quick-time-chip" data-shift="-15">-15 分</button>
+        <button type="button" class="quick-time-chip" data-shift="15">+15 分</button>
+        <button type="button" class="quick-time-chip" data-shift="30">+30 分</button>
+        <button type="button" class="quick-time-chip" data-shift="60">+1 小時</button>
+      </div>
+
+      <div class="modal__footer">
+        <div class="modal__footer-right">
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" id="cancelQuickTimeBtn">取消</button>
+          <button type="submit" class="ctrl-btn ctrl-btn--primary" id="saveQuickTimeBtn">儲存並同步</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=20261202-10" defer></script>
-  <script src="./app.js?v=20261202-10" defer></script>
+  <script src="./gcal.js?v=20261203-11" defer></script>
+  <script src="./app.js?v=20261203-11" defer></script>
 </body>
 </html>

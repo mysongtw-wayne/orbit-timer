@@ -31,6 +31,7 @@
  * @property {OrbitTask[]} tasks
  * @property {string | null} activeTaskId
  * @property {string | null} selectedScheduleTaskId
+ * @property {boolean} scheduleSelectionPinned
  * @property {boolean} scheduleEditing
  * @property {string | null} hoveredTaskId
  * @property {boolean} hideDone
@@ -84,6 +85,7 @@ const state = {
   tasks: [],
   activeTaskId: null,
   selectedScheduleTaskId: null,
+  scheduleSelectionPinned: false,
   scheduleEditing: false,
   hoveredTaskId: null,
   hideDone: false,
@@ -242,6 +244,16 @@ const dom = {
   scheduleEmptyTitle: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyTitle')),
   scheduleEmptyDesc: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyDesc')),
   scheduleEmptyActionBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleEmptyActionBtn')),
+
+  quickTimeDialog: /** @type {HTMLDialogElement} */ (document.getElementById('quickTimeDialog')),
+  quickTimeForm: /** @type {HTMLFormElement} */ (document.getElementById('quickTimeForm')),
+  quickTimeTaskTitle: /** @type {HTMLElement} */ (document.getElementById('quickTimeTaskTitle')),
+  quickTimeStartInput: /** @type {HTMLInputElement} */ (document.getElementById('quickTimeStartInput')),
+  quickTimeEndInput: /** @type {HTMLInputElement} */ (document.getElementById('quickTimeEndInput')),
+  closeQuickTimeDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeQuickTimeDialogBtn')),
+  cancelQuickTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('cancelQuickTimeBtn')),
+  saveQuickTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('saveQuickTimeBtn')),
+  quickTimeChips: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.quick-time-chip')),
 
   toast: /** @type {HTMLElement} */ (document.getElementById('toast')),
 };
@@ -1382,6 +1394,22 @@ function updateClockDisplay() {
   const now = new Date();
   updateScheduleNowLine(now);
   updateScheduleClockNowDot(now);
+
+  // 未手動鎖定其他任務時，隨時間推進自動切換至目前正在進行的任務
+  if (
+    !state.scheduleSelectionPinned &&
+    !state.scheduleEditing &&
+    state.selectedDate === getTodayDateStr()
+  ) {
+    const ongoingTask = state.tasks.find(
+      (t) => (!state.hideDone || !t.done) && isTaskOngoing(t, now)
+    );
+    if (ongoingTask && ongoingTask.id !== state.selectedScheduleTaskId) {
+      state.selectedScheduleTaskId = ongoingTask.id;
+      renderScheduleView();
+    }
+  }
+
   const selectedTask = state.tasks.find((t) => t.id === state.selectedScheduleTaskId) || null;
   if (selectedTask) {
     updateScheduleRemainingText(selectedTask, now);
@@ -1962,7 +1990,12 @@ function updateScheduleRemainingText(task, now = new Date()) {
 
   const nowMs = now.getTime();
   if (nowMs >= startDate.getTime() && nowMs < endDate.getTime()) {
-    renderLines('進行中', `剩餘時間 ${formatCountdownHuman(endDate.getTime() - nowMs)}`);
+    // 進行中時不顯示上方「進行中」一行，直接顯示剩餘時間
+    el.innerHTML = '';
+    const timeLine = document.createElement('span');
+    timeLine.className = 'schedule-remaining__time';
+    timeLine.textContent = `剩餘時間 ${formatCountdownHuman(endDate.getTime() - nowMs)}`;
+    el.appendChild(timeLine);
     el.classList.add('is-ongoing');
   } else if (nowMs < startDate.getTime()) {
     renderLines('尚未開始', `距開始還有 ${formatCountdownHuman(startDate.getTime() - nowMs)}`);
@@ -2182,7 +2215,7 @@ function renderScheduleConnector() {
   if (!svg) return;
   svg.innerHTML = '';
 
-  if (state.mode !== 'schedule' || dom.scheduleStage.hidden || window.innerWidth <= 560) {
+  if (state.mode !== 'schedule' || dom.scheduleStage.hidden) {
     return;
   }
 
@@ -2236,207 +2269,166 @@ function renderScheduleConnector() {
   svg.append(path, startDot, endDot);
 }
 
-/**
- * 時間條色塊拖曳調整時間狀態
- * @type {{
- *   taskId: string,
- *   mode: 'move' | 'resize-top' | 'resize-bottom',
- *   pointerId: number,
- *   blockEl: HTMLElement,
- *   barHeight: number,
- *   startY: number,
- *   origStartMin: number,
- *   origEndMin: number,
- *   origStartTime: string,
- *   origEndTime: string,
- *   origMinutes: number,
- *   lastStartMin: number,
- *   lastEndMin: number,
- *   moved: boolean
- * } | null}
- */
-let scheduleDragState = null;
+const LONG_PRESS_MS = 500;
+
+/** @type {string | null} 目前開啟「調整任務時間」彈窗的任務 ID */
+let quickTimeTaskId = null;
+
+/** @type {number} 記錄彈窗開啟時間，避免長按放開瞬間的點擊誤觸背景關閉 */
+let quickTimeOpenedAt = 0;
 
 /**
- * 開始拖曳時間條色塊（整體移動或拉動上／下緣縮放）
- * @param {PointerEvent} event
+ * 開啟長按觸發的「調整任務時間」輕量彈窗
  * @param {OrbitTask} task
- * @param {HTMLElement} blockEl
- * @param {'move' | 'resize-top' | 'resize-bottom'} mode
- * @param {number} startMin
- * @param {number} endMin
  */
-function startScheduleBlockDrag(event, task, blockEl, mode, startMin, endMin) {
-  if (event.button !== 0 && event.pointerType === 'mouse') return;
-  event.stopPropagation();
-
-  const barRect = dom.scheduleBar.getBoundingClientRect();
-  if (barRect.height <= 0) return;
-
-  scheduleDragState = {
-    taskId: task.id,
-    mode,
-    pointerId: event.pointerId,
-    blockEl,
-    barHeight: barRect.height,
-    startY: event.clientY,
-    origStartMin: startMin,
-    origEndMin: endMin,
-    origStartTime: task.startTime,
-    origEndTime: task.endTime,
-    origMinutes: task.minutes,
-    lastStartMin: startMin,
-    lastEndMin: endMin,
-    moved: false,
-  };
-
-  try {
-    blockEl.setPointerCapture(event.pointerId);
-  } catch {
-    // 忽略
-  }
-
-  window.addEventListener('pointermove', onScheduleBlockDragMove);
-  window.addEventListener('pointerup', onScheduleBlockDragEnd);
-  window.addEventListener('pointercancel', onScheduleBlockDragEnd);
+function openQuickTimeDialog(task) {
+  if (!dom.quickTimeDialog) return;
+  quickTimeTaskId = task.id;
+  quickTimeOpenedAt = Date.now();
+  dom.quickTimeTaskTitle.textContent = task.title;
+  dom.quickTimeStartInput.value = task.startTime;
+  dom.quickTimeEndInput.value = task.endTime;
+  dom.saveQuickTimeBtn.disabled = false;
+  dom.saveQuickTimeBtn.textContent = gcal?.isConnected() ? '儲存並同步' : '儲存變更';
+  dom.quickTimeDialog.showModal();
 }
 
 /**
- * @param {PointerEvent} event
+ * 儲存「調整任務時間」彈窗並同步至 Google 日曆
  */
-function onScheduleBlockDragMove(event) {
-  if (!scheduleDragState || event.pointerId !== scheduleDragState.pointerId) return;
-
-  const dy = event.clientY - scheduleDragState.startY;
-  if (!scheduleDragState.moved && Math.abs(dy) < 4) return;
-
-  const task = state.tasks.find((t) => t.id === scheduleDragState?.taskId);
-  if (!task) return;
-
-  if (!scheduleDragState.moved) {
-    scheduleDragState.moved = true;
-    scheduleDragState.blockEl.classList.add('is-dragging');
-    exitScheduleInlineEdit();
-    if (state.selectedScheduleTaskId !== task.id) {
-      state.selectedScheduleTaskId = task.id;
-      dom.scheduleBlocks.querySelectorAll('.schedule-block.is-selected').forEach((el) => {
-        el.classList.remove('is-selected');
-        el.setAttribute('aria-selected', 'false');
-      });
-      scheduleDragState.blockEl.classList.add('is-selected');
-      scheduleDragState.blockEl.setAttribute('aria-selected', 'true');
-    }
-  }
-
-  const rawDeltaMin = (dy / scheduleDragState.barHeight) * SCHEDULE_SPAN_MIN;
-  const snappedDelta = Math.round(rawDeltaMin / 15) * 15;
-
-  let nextStart = scheduleDragState.origStartMin;
-  let nextEnd = scheduleDragState.origEndMin;
-  const origDur = Math.max(15, scheduleDragState.origEndMin - scheduleDragState.origStartMin);
-
-  if (scheduleDragState.mode === 'move') {
-    nextStart = Math.max(
-      SCHEDULE_START_MIN,
-      Math.min(SCHEDULE_END_MIN - origDur, scheduleDragState.origStartMin + snappedDelta)
-    );
-    nextEnd = nextStart + origDur;
-  } else if (scheduleDragState.mode === 'resize-top') {
-    nextStart = Math.max(
-      SCHEDULE_START_MIN,
-      Math.min(scheduleDragState.origEndMin - 15, scheduleDragState.origStartMin + snappedDelta)
-    );
-  } else {
-    nextEnd = Math.min(
-      SCHEDULE_END_MIN,
-      Math.max(scheduleDragState.origStartMin + 15, scheduleDragState.origEndMin + snappedDelta)
-    );
-  }
-
-  if (nextStart === scheduleDragState.lastStartMin && nextEnd === scheduleDragState.lastEndMin) {
+async function saveQuickTimeDialog() {
+  if (!quickTimeTaskId) return;
+  const task = state.tasks.find((t) => t.id === quickTimeTaskId);
+  if (!task) {
+    dom.quickTimeDialog.close();
     return;
   }
 
-  scheduleDragState.lastStartMin = nextStart;
-  scheduleDragState.lastEndMin = nextEnd;
-
-  task.startTime = minutesToTimeStr(nextStart);
-  task.endTime = minutesToTimeStr(nextEnd);
-  task.minutes = Math.max(15, nextEnd - nextStart);
-
-  const topPct = ((nextStart - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
-  const heightPct = Math.max(1.3, ((nextEnd - nextStart) / SCHEDULE_SPAN_MIN) * 100);
-  scheduleDragState.blockEl.style.top = `calc(${topPct}% + 1px)`;
-  scheduleDragState.blockEl.style.height = `calc(${heightPct}% - 2px)`;
-
-  renderScheduleDetail(task);
-  renderScheduleConnector();
-}
-
-/**
- * @param {PointerEvent} event
- */
-async function onScheduleBlockDragEnd(event) {
-  if (!scheduleDragState || event.pointerId !== scheduleDragState.pointerId) return;
-
-  const drag = scheduleDragState;
-  scheduleDragState = null;
-
-  window.removeEventListener('pointermove', onScheduleBlockDragMove);
-  window.removeEventListener('pointerup', onScheduleBlockDragEnd);
-  window.removeEventListener('pointercancel', onScheduleBlockDragEnd);
-
-  drag.blockEl.classList.remove('is-dragging');
-  try {
-    if (drag.blockEl.hasPointerCapture(event.pointerId)) {
-      drag.blockEl.releasePointerCapture(event.pointerId);
-    }
-  } catch {
-    // 忽略
-  }
-
-  const task = state.tasks.find((t) => t.id === drag.taskId);
-  if (!task) return;
-
-  if (!drag.moved) {
-    if (state.selectedScheduleTaskId !== task.id) {
-      exitScheduleInlineEdit();
-      state.selectedScheduleTaskId = task.id;
-      renderScheduleView();
-    }
+  const startTime = dom.quickTimeStartInput.value.trim();
+  const endTime = dom.quickTimeEndInput.value.trim();
+  if (!startTime || !endTime) {
+    showToast('請選擇開始與結束時間');
     return;
   }
 
-  const changed =
-    task.startTime !== drag.origStartTime || task.endTime !== drag.origEndTime;
-  renderScheduleView();
-
-  if (!changed) return;
+  const s = parseTimeToMinutes(startTime);
+  const e = parseTimeToMinutes(endTime);
+  const minutes =
+    s !== null && e !== null
+      ? Math.max(1, e > s ? e - s : 1440 - s + e)
+      : task.minutes;
 
   const isConnected = Boolean(gcal?.isConnected());
   const isDemoTask = task.id.startsWith('demo-');
 
   if (isConnected && !isDemoTask) {
+    dom.saveQuickTimeBtn.disabled = true;
+    dom.saveQuickTimeBtn.textContent = '同步中…';
     try {
       await gcal.updateEvent(task.gcalEventId, {
         title: task.title,
         dateStr: state.selectedDate,
-        startTime: task.startTime,
-        endTime: task.endTime,
+        startTime,
+        endTime,
         description: task.description || '',
       });
-      showToast(`已調整並同步「${task.title}」至 ${task.startTime}–${task.endTime}`);
-      saveCachedTasksForDate(state.selectedDate, state.tasks);
     } catch (/** @type {any} */ err) {
-      task.startTime = drag.origStartTime;
-      task.endTime = drag.origEndTime;
-      task.minutes = drag.origMinutes;
-      renderScheduleView();
-      showToast(`同步失敗，已還原時段：${err?.message || '未知錯誤'}`);
+      dom.saveQuickTimeBtn.disabled = false;
+      dom.saveQuickTimeBtn.textContent = '儲存並同步';
+      showToast(`同步 Google 日曆失敗：${err?.message || '未知錯誤'}`);
+      return;
     }
-  } else {
-    showToast(`已調整「${task.title}」至 ${task.startTime}–${task.endTime}`);
   }
+
+  task.startTime = startTime;
+  task.endTime = endTime;
+  task.minutes = minutes;
+
+  dom.quickTimeDialog.close();
+  quickTimeTaskId = null;
+
+  saveCachedTasksForDate(state.selectedDate, state.tasks);
+  renderTasks();
+  updateClockDisplay();
+
+  if (isConnected && !isDemoTask) {
+    showToast(`已調整並同步「${task.title}」至 ${startTime}–${endTime}`);
+  } else {
+    showToast(`已調整「${task.title}」至 ${startTime}–${endTime}`);
+  }
+}
+
+/**
+ * 為時間條色塊綁定「短按選取」與「長按（500ms）開啟調整時間彈窗」，避免誤觸
+ * @param {HTMLElement} blockEl
+ * @param {OrbitTask} task
+ */
+function attachScheduleBlockPressHandlers(blockEl, task) {
+  /** @type {number | null} */
+  let pressTimer = null;
+  let startX = 0;
+  let startY = 0;
+  let pointerActive = false;
+  let longPressTriggered = false;
+  let moved = false;
+
+  const clearPress = () => {
+    if (pressTimer !== null) {
+      window.clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+    blockEl.classList.remove('is-pressing');
+    pointerActive = false;
+  };
+
+  blockEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    pointerActive = true;
+    longPressTriggered = false;
+    moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    blockEl.classList.add('is-pressing');
+
+    pressTimer = window.setTimeout(() => {
+      pressTimer = null;
+      if (!pointerActive || moved) return;
+      longPressTriggered = true;
+      blockEl.classList.remove('is-pressing');
+      exitScheduleInlineEdit();
+      state.selectedScheduleTaskId = task.id;
+      state.scheduleSelectionPinned = !isTaskOngoing(task);
+      renderScheduleView();
+      openQuickTimeDialog(task);
+    }, LONG_PRESS_MS);
+  });
+
+  blockEl.addEventListener('pointermove', (e) => {
+    if (!pointerActive) return;
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
+      moved = true;
+      clearPress();
+    }
+  });
+
+  blockEl.addEventListener('pointerup', () => {
+    if (!pointerActive) return;
+    const shouldSelect = !longPressTriggered && !moved;
+    clearPress();
+    if (shouldSelect) {
+      exitScheduleInlineEdit();
+      state.selectedScheduleTaskId = task.id;
+      // 點選進行中任務時恢復自動追蹤；點選其他任務則鎖定顯示該任務
+      state.scheduleSelectionPinned = !isTaskOngoing(task);
+      renderScheduleView();
+    }
+  });
+
+  blockEl.addEventListener('pointercancel', clearPress);
+  blockEl.addEventListener('pointerleave', () => {
+    if (pointerActive) clearPress();
+  });
+  blockEl.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 /**
@@ -2472,15 +2464,18 @@ function renderScheduleView() {
   const laidOut = layoutOverlappingScheduleItems(rawItems);
   dom.scheduleTaskCounter.textContent = `${laidOut.length} 項行程`;
 
-  // 確保有合理的預設選取項目
+  // 預設自動連結目前進行中的任務；若使用者手動選取了其他任務則保留選取
   const hasSelected = laidOut.some((item) => item.task.id === state.selectedScheduleTaskId);
-  if (!hasSelected) {
+  if (!hasSelected || !state.scheduleSelectionPinned) {
     const now = new Date();
     const ongoing = laidOut.find((item) => isTaskOngoing(item.task, now));
     const upcoming = getNextUpcomingTask(now);
     const upcomingInList = upcoming && laidOut.find((item) => item.task.id === upcoming.task.id);
     state.selectedScheduleTaskId =
       ongoing?.task.id ?? upcomingInList?.task.id ?? laidOut[0]?.task.id ?? null;
+    if (!hasSelected) {
+      state.scheduleSelectionPinned = false;
+    }
   }
 
   dom.scheduleBlocks.innerHTML = '';
@@ -2517,34 +2512,20 @@ function renderScheduleView() {
       btn.classList.add('is-tall');
     }
 
-    const topHandle = document.createElement('div');
-    topHandle.className = 'schedule-block__handle schedule-block__handle--top';
-    topHandle.title = '上下拉動調整開始時間';
-    topHandle.addEventListener('pointerdown', (e) =>
-      startScheduleBlockDrag(e, task, btn, 'resize-top', startMin, endMin)
-    );
-
     const titleEl = document.createElement('span');
     titleEl.className = 'schedule-block__title';
     titleEl.textContent = task.title;
 
-    const bottomHandle = document.createElement('div');
-    bottomHandle.className = 'schedule-block__handle schedule-block__handle--bottom';
-    bottomHandle.title = '上下拉動調整結束時間';
-    bottomHandle.addEventListener('pointerdown', (e) =>
-      startScheduleBlockDrag(e, task, btn, 'resize-bottom', startMin, endMin)
-    );
-
-    btn.append(topHandle, titleEl, bottomHandle);
-    btn.addEventListener('pointerdown', (e) =>
-      startScheduleBlockDrag(e, task, btn, 'move', startMin, endMin)
-    );
+    btn.title = '短按檢視詳情・長按調整時間';
+    btn.appendChild(titleEl);
+    attachScheduleBlockPressHandlers(btn, task);
     btn.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (state.selectedScheduleTaskId !== task.id) {
           exitScheduleInlineEdit();
           state.selectedScheduleTaskId = task.id;
+          state.scheduleSelectionPinned = !isTaskOngoing(task);
           renderScheduleView();
         }
       }
@@ -3034,6 +3015,7 @@ function bindEvents() {
     exitScheduleInlineEdit();
     state.tasks = loadCachedTasksForDate(state.selectedDate);
     state.selectedScheduleTaskId = null;
+    state.scheduleSelectionPinned = false;
     updateGcalUi();
     renderScheduleView();
     if (gcal?.isConnected()) {
@@ -3089,6 +3071,40 @@ function bindEvents() {
     }
   });
 
+  // 長按時間調整彈窗事件
+  dom.quickTimeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveQuickTimeDialog();
+  });
+  dom.closeQuickTimeDialogBtn.addEventListener('click', () => dom.quickTimeDialog.close());
+  dom.cancelQuickTimeBtn.addEventListener('click', () => dom.quickTimeDialog.close());
+  dom.quickTimeChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const shift = Number(chip.dataset.shift || '0');
+      const s = parseTimeToMinutes(dom.quickTimeStartInput.value);
+      const e = parseTimeToMinutes(dom.quickTimeEndInput.value);
+      if (s === null || e === null || !shift) return;
+      dom.quickTimeStartInput.value = minutesToTimeStr(s + shift);
+      dom.quickTimeEndInput.value = minutesToTimeStr(e + shift);
+    });
+  });
+
+  // 僅在確實於背景按下並放開（且非長按放開瞬間）才關閉調整時間彈窗
+  let quickTimeBackdropDown = false;
+  dom.quickTimeDialog.addEventListener('pointerdown', (e) => {
+    quickTimeBackdropDown = e.target === dom.quickTimeDialog;
+  });
+  dom.quickTimeDialog.addEventListener('click', (e) => {
+    if (
+      quickTimeBackdropDown &&
+      e.target === dom.quickTimeDialog &&
+      Date.now() - quickTimeOpenedAt > 350
+    ) {
+      dom.quickTimeDialog.close();
+    }
+    quickTimeBackdropDown = false;
+  });
+
   attachDialogLightDismissFallback(dom.taskDialog);
   attachDialogLightDismissFallback(dom.gcalDialog);
 }
@@ -3108,7 +3124,8 @@ function init() {
       { id: 'demo-3', gcalEventId: 'demo-3', title: '系統開發與實作', description: '', startTime: '12:00', endTime: '18:00', minutes: 360, color: '#38bdf8', done: false },
       { id: 'demo-4', gcalEventId: 'demo-4', title: '閱讀與晚間整理', description: '整理今日筆記並規劃明日重點', startTime: '18:00', endTime: '00:00', minutes: 360, color: '#818cf8', done: false },
     ];
-    state.selectedScheduleTaskId = 'demo-1';
+    state.selectedScheduleTaskId = null;
+    state.scheduleSelectionPinned = false;
   } else {
     // 優先載入當日本機快取，讓開啟畫面瞬間即可瀏覽行程
     state.tasks = loadCachedTasksForDate(state.selectedDate);
