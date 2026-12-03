@@ -2373,12 +2373,21 @@ body {
 }
 
 .schedule-block.is-done {
-  opacity: 0.46;
-  filter: saturate(0.55);
+  opacity: 0.36;
+  filter: saturate(0.25) brightness(0.8);
+  box-shadow: none;
+  border-style: dashed;
+}
+
+.schedule-block.is-done:hover,
+.schedule-block.is-done.is-selected {
+  opacity: 0.62;
+  filter: saturate(0.45) brightness(0.92);
 }
 
 .schedule-block.is-done .schedule-block__title {
   text-decoration: line-through;
+  opacity: 0.85;
 }
 
 .schedule-block__title {

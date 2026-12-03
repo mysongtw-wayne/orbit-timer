@@ -1401,9 +1401,7 @@ function updateClockDisplay() {
     !state.scheduleEditing &&
     state.selectedDate === getTodayDateStr()
   ) {
-    const ongoingTask = state.tasks.find(
-      (t) => (!state.hideDone || !t.done) && isTaskOngoing(t, now)
-    );
+    const ongoingTask = state.tasks.find((t) => isTaskOngoing(t, now));
     const desiredId = ongoingTask ? ongoingTask.id : null;
     if (desiredId !== state.selectedScheduleTaskId) {
       state.selectedScheduleTaskId = desiredId;
@@ -2559,9 +2557,8 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
 function renderScheduleView() {
   if (!dom.scheduleBlocks) return;
 
-  const visibleTasks = state.hideDone
-    ? state.tasks.filter((t) => !t.done)
-    : state.tasks;
+  // 已完成的任務保留顯示（以較暗淡樣式區隔，不隱藏）
+  const visibleTasks = state.tasks;
 
   const dateObj = new Date(`${state.selectedDate}T12:00:00`);
   if (!Number.isNaN(dateObj.getTime())) {
