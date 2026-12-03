@@ -66,24 +66,33 @@ class GoogleCalendarSync {
   }
 
   /**
-   * 解析從 Google OAuth 同視窗跳轉回來時附帶在 URL hash 的 access_token
+   * 取得正規化後的 OAuth 跳轉網址（自動去除結尾 index.html，永遠對應目錄網址）
+   * @returns {string}
+   */
+  getNormalizedRedirectUri() {
+    const cleanPath = window.location.pathname.replace(/\/index\.html$/i, '/');
+    return `${window.location.origin}${cleanPath}`;
+  }
+
+  /**
+   * 解析從 Google OAuth 同視窗跳轉回來時附帶在 URL hash 的 access_token 或錯誤
    */
   consumeRedirectHash() {
     try {
       const hash = window.location.hash;
-      if (!hash || !hash.includes('access_token=')) return;
+      if (!hash || (!hash.includes('access_token=') && !hash.includes('error='))) return;
       const params = new URLSearchParams(hash.slice(1));
       const token = params.get('access_token');
       const expiresIn = Number(params.get('expires_in')) || 3600;
+      const err = params.get('error');
       if (token) {
         this.persistToken(token, Date.now() + expiresIn * 1000);
+      } else if (err) {
+        this.lastAuthError = params.get('error_description') || err;
       }
-      // 清除網址列上的 token 雜湊
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}`
-      );
+      // 清除網址列上的 token 雜湊（同時正規化 index.html）
+      const cleanPath = window.location.pathname.replace(/\/index\.html$/i, '/');
+      window.history.replaceState(null, '', `${cleanPath}${window.location.search}`);
     } catch {
       // 忽略
     }
@@ -248,7 +257,7 @@ class GoogleCalendarSync {
 
     // iPad / iPhone「加入主畫面」PWA 模式：改用同視窗 OAuth 跳轉，避開 iPadOS 凍結彈出視窗問題
     if (this.isStandalonePwa()) {
-      const redirectUri = `${window.location.origin}${window.location.pathname}`;
+      const redirectUri = this.getNormalizedRedirectUri();
       const params = new URLSearchParams({
         client_id: trimmed,
         redirect_uri: redirectUri,

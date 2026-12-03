@@ -3263,6 +3263,9 @@ function init() {
 
   // 若已有未過期權杖則直接同步；若曾連結但剛過期則背景嘗試靜默續期
   if (!isDemo && gcal) {
+    if (gcal.lastAuthError) {
+      showToast(`Google 授權未完成：${gcal.lastAuthError}`);
+    }
     if (gcal.isConnected()) {
       pullFromGoogleCalendar(true);
     } else if (gcal.hasSavedSession()) {
