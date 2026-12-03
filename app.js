@@ -1395,7 +1395,7 @@ function updateClockDisplay() {
   updateScheduleNowLine(now);
   updateScheduleClockNowDot(now);
 
-  // 未手動鎖定其他任務時，隨時間推進自動切換至目前正在進行的任務
+  // 未手動鎖定其他任務時，隨時間推進自動切換至目前進行中任務（或空檔狀態）
   if (
     !state.scheduleSelectionPinned &&
     !state.scheduleEditing &&
@@ -1404,8 +1404,9 @@ function updateClockDisplay() {
     const ongoingTask = state.tasks.find(
       (t) => (!state.hideDone || !t.done) && isTaskOngoing(t, now)
     );
-    if (ongoingTask && ongoingTask.id !== state.selectedScheduleTaskId) {
-      state.selectedScheduleTaskId = ongoingTask.id;
+    const desiredId = ongoingTask ? ongoingTask.id : null;
+    if (desiredId !== state.selectedScheduleTaskId) {
+      state.selectedScheduleTaskId = desiredId;
       renderScheduleView();
     }
   }
@@ -1413,6 +1414,11 @@ function updateClockDisplay() {
   const selectedTask = state.tasks.find((t) => t.id === state.selectedScheduleTaskId) || null;
   if (selectedTask) {
     updateScheduleRemainingText(selectedTask, now);
+  } else if (
+    state.selectedDate === getTodayDateStr() &&
+    (gcal?.isConnected() || state.tasks.length > 0)
+  ) {
+    updateScheduleFreeSlotRemaining(now);
   }
   document.title = '一日行程 · Orbit Schedule';
 }
@@ -1652,7 +1658,7 @@ function updateScheduleNowLine(now = new Date()) {
 
 /**
  * 繪製右側詳情卡的極簡圓形 12 小時制時鐘 SVG（無外部裝飾，放大清晰 1–12 數字、60 格刻度與即時指針）
- * @param {OrbitTask} task
+ * @param {OrbitTask | null} task
  */
 function renderScheduleDetailClock(task) {
   const svg = dom.scheduleClockSvg;
@@ -1685,14 +1691,14 @@ function renderScheduleDetailClock(task) {
   ring.setAttribute('r', String(dialR));
   svg.appendChild(ring);
 
-  // 2. 任務起訖扇形區塊
-  const rawStart = parseTimeToMinutes(task.startTime);
-  const rawEnd = parseTimeToMinutes(task.endTime);
+  // 2. 任務起訖扇形區塊（空檔狀態不繪製扇形）
+  const rawStart = task ? parseTimeToMinutes(task.startTime) : null;
+  const rawEnd = task ? parseTimeToMinutes(task.endTime) : null;
 
   /** @type {Set<number>} */
   const activeHours = new Set();
 
-  if (rawStart !== null && rawEnd !== null) {
+  if (task && rawStart !== null && rawEnd !== null) {
     const endAdjusted = rawEnd <= rawStart ? rawEnd + 1440 : rawEnd;
     const durMin = Math.max(1, endAdjusted - rawStart);
     const startDeg = ((rawStart % 720) / 720) * 360;
@@ -1795,7 +1801,8 @@ function renderScheduleDetailClock(task) {
   svg.appendChild(handsGroup);
 
   // 5. 鐘面正中央顯示太陽（白天）或月亮（晚上）圖示
-  const period = getTaskPeriod(task) || 'day';
+  const nowHour = new Date().getHours();
+  const period = task ? (getTaskPeriod(task) || 'day') : (nowHour >= 6 && nowHour < 18 ? 'day' : 'night');
   const centerGroup = document.createElementNS(ns, 'g');
   centerGroup.setAttribute('transform', `translate(${cx}, ${cy})`);
   centerGroup.setAttribute('aria-label', period === 'day' ? '白天時段' : '晚上時段');
@@ -2120,6 +2127,35 @@ async function saveScheduleInlineEdit() {
 }
 
 /**
+ * 更新「本時段尚未安排」空檔狀態的下一個行程提示文字
+ * @param {Date} [now=new Date()]
+ */
+function updateScheduleFreeSlotRemaining(now = new Date()) {
+  const el = dom.scheduleDetailRemaining;
+  if (!el) return;
+
+  el.classList.remove('is-ongoing', 'is-upcoming', 'is-done', 'is-ended');
+  el.innerHTML = '';
+
+  const upcoming = getNextUpcomingTask(now);
+  if (upcoming) {
+    const line1 = document.createElement('span');
+    line1.className = 'schedule-remaining__status';
+    line1.textContent = `下一個：${upcoming.task.title}（${upcoming.task.startTime}）`;
+    const line2 = document.createElement('span');
+    line2.className = 'schedule-remaining__time';
+    line2.textContent = `距開始還有 ${formatCountdownHuman(upcoming.diffMs)}`;
+    el.append(line1, line2);
+    el.classList.add('is-upcoming');
+  } else {
+    const line1 = document.createElement('span');
+    line1.className = 'schedule-remaining__status';
+    line1.textContent = '目前為空檔時段';
+    el.appendChild(line1);
+  }
+}
+
+/**
  * 渲染右側任務詳情卡片
  * @param {OrbitTask | null} task
  */
@@ -2128,6 +2164,29 @@ function renderScheduleDetail(task) {
 
   if (!task) {
     exitScheduleInlineEdit();
+    const isTodayFreeSlot =
+      state.selectedDate === getTodayDateStr() &&
+      (Boolean(gcal?.isConnected()) || state.tasks.length > 0);
+
+    if (isTodayFreeSlot) {
+      dom.scheduleDetailEmpty.hidden = true;
+      dom.scheduleDetailContent.hidden = false;
+      dom.scheduleDetailCard.style.setProperty('--detail-color', '#f43f5e');
+
+      dom.scheduleDetailBadges.innerHTML = '';
+      dom.scheduleDetailBadges.hidden = true;
+      dom.scheduleDetailTitle.textContent = '本時段尚未安排';
+      dom.scheduleDetailTitleBtn.disabled = true;
+      dom.scheduleDetailTimeBtn.hidden = true;
+      dom.scheduleNoteBtn.hidden = true;
+      if (dom.scheduleExternalLink) dom.scheduleExternalLink.hidden = true;
+      dom.scheduleDetailActions.hidden = true;
+
+      renderScheduleDetailClock(null);
+      updateScheduleFreeSlotRemaining(new Date());
+      return;
+    }
+
     dom.scheduleDetailCard.style.removeProperty('--detail-color');
     dom.scheduleDetailContent.hidden = true;
     dom.scheduleDetailEmpty.hidden = false;
@@ -2143,6 +2202,12 @@ function renderScheduleDetail(task) {
 
   dom.scheduleDetailEmpty.hidden = true;
   dom.scheduleDetailContent.hidden = false;
+  dom.scheduleDetailTitleBtn.disabled = false;
+  dom.scheduleDetailTimeBtn.hidden = false;
+  dom.scheduleNoteBtn.hidden = false;
+  if (!state.scheduleEditing) {
+    dom.scheduleDetailActions.hidden = false;
+  }
   dom.scheduleDetailCard.style.setProperty('--detail-color', task.color);
 
   renderScheduleDetailClock(task);
@@ -2219,52 +2284,109 @@ function renderScheduleConnector() {
     return;
   }
 
+  const stageRect = dom.scheduleStage.getBoundingClientRect();
+  const cardRect = dom.scheduleDetailCard.getBoundingClientRect();
+  if (stageRect.width === 0 || cardRect.width === 0) return;
+
   const selectedBlock = /** @type {HTMLElement | null} */ (
     dom.scheduleBlocks.querySelector('.schedule-block.is-selected')
   );
-  if (!selectedBlock) return;
-
   const task = state.tasks.find((t) => t.id === state.selectedScheduleTaskId);
-  if (!task) return;
 
-  const stageRect = dom.scheduleStage.getBoundingClientRect();
-  const blockRect = selectedBlock.getBoundingClientRect();
-  const cardRect = dom.scheduleDetailCard.getBoundingClientRect();
-  if (stageRect.width === 0 || blockRect.height === 0 || cardRect.width === 0) return;
+  let x1 = 0;
+  let y1 = 0;
+  let strokeColor = '#f43f5e';
+  let isNowFreeSlot = false;
 
-  const x1 = blockRect.right - stageRect.left + 3;
-  const y1 = blockRect.top + blockRect.height / 2 - stageRect.top;
+  if (selectedBlock && task) {
+    const blockRect = selectedBlock.getBoundingClientRect();
+    if (blockRect.height === 0) return;
+    x1 = blockRect.right - stageRect.left + 3;
+    y1 = blockRect.top + blockRect.height / 2 - stageRect.top;
+    strokeColor = task.color;
+  } else if (
+    !dom.scheduleNowLine.hidden &&
+    state.selectedDate === getTodayDateStr() &&
+    (Boolean(gcal?.isConnected()) || state.tasks.length > 0)
+  ) {
+    // 現在時間為空檔時，從 NOW 紅線右緣以直角轉彎線連向右側任務框
+    const nowRect = dom.scheduleNowLine.getBoundingClientRect();
+    const barRect = dom.scheduleBar.getBoundingClientRect();
+    x1 = barRect.right - stageRect.left + 2;
+    y1 = nowRect.top + nowRect.height / 2 - stageRect.top;
+    strokeColor = '#f43f5e';
+    isNowFreeSlot = true;
+  } else {
+    return;
+  }
 
   const cardLeft = cardRect.left - stageRect.left;
   const cardTop = cardRect.top - stageRect.top;
   const cardBottom = cardRect.bottom - stageRect.top;
 
-  // 以最短直線距離連接至右側任務框左緣（避開上下圓角半徑）
   const cornerInset = Math.min(20, cardRect.height / 4);
   const endX = cardLeft;
   const endY = Math.max(cardTop + cornerInset, Math.min(cardBottom - cornerInset, y1));
-  const pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+
+  let pathD = '';
+  if (isNowFreeSlot) {
+    // NOW 空檔連線：一律以俐落的 90° 直角轉彎線連接（水平 → 垂直 → 水平）
+    const midX = (x1 + endX) / 2;
+    const targetY = Math.abs(endY - y1) < 2 ? Math.min(cardBottom - cornerInset, cardTop + Math.max(cornerInset, cardRect.height * 0.18)) : endY;
+    pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${midX.toFixed(1)} ${y1.toFixed(1)} L ${midX.toFixed(1)} ${targetY.toFixed(1)} L ${endX.toFixed(1)} ${targetY.toFixed(1)}`;
+    // 同步終點圓點 Y 座標
+    const ns = 'http://www.w3.org/2000/svg';
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('class', 'schedule-connector-path');
+    path.setAttribute('d', pathD);
+    path.setAttribute('stroke', strokeColor);
+    path.style.color = strokeColor;
+
+    const startDot = document.createElementNS(ns, 'circle');
+    startDot.setAttribute('class', 'schedule-connector-dot');
+    startDot.setAttribute('cx', x1.toFixed(1));
+    startDot.setAttribute('cy', y1.toFixed(1));
+    startDot.setAttribute('r', '5.5');
+    startDot.setAttribute('fill', strokeColor);
+    startDot.style.color = strokeColor;
+
+    const endDot = document.createElementNS(ns, 'circle');
+    endDot.setAttribute('class', 'schedule-connector-dot');
+    endDot.setAttribute('cx', endX.toFixed(1));
+    endDot.setAttribute('cy', targetY.toFixed(1));
+    endDot.setAttribute('r', '5.5');
+    endDot.setAttribute('fill', strokeColor);
+    endDot.style.color = strokeColor;
+
+    svg.append(path, startDot, endDot);
+    return;
+  }
+
+  // 任務色塊：以最短直線距離連接至右側任務框左緣（避開上下圓角半徑）
+  pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`;
 
   const ns = 'http://www.w3.org/2000/svg';
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('class', 'schedule-connector-path');
   path.setAttribute('d', pathD);
-  path.setAttribute('stroke', task.color);
-  path.style.color = task.color;
+  path.setAttribute('stroke', strokeColor);
+  path.style.color = strokeColor;
 
   const startDot = document.createElementNS(ns, 'circle');
   startDot.setAttribute('class', 'schedule-connector-dot');
   startDot.setAttribute('cx', x1.toFixed(1));
   startDot.setAttribute('cy', y1.toFixed(1));
-  startDot.setAttribute('r', '4');
-  startDot.setAttribute('fill', task.color);
+  startDot.setAttribute('r', '5.5');
+  startDot.setAttribute('fill', strokeColor);
+  startDot.style.color = strokeColor;
 
   const endDot = document.createElementNS(ns, 'circle');
   endDot.setAttribute('class', 'schedule-connector-dot');
   endDot.setAttribute('cx', endX.toFixed(1));
   endDot.setAttribute('cy', endY.toFixed(1));
-  endDot.setAttribute('r', '4');
-  endDot.setAttribute('fill', task.color);
+  endDot.setAttribute('r', '5.5');
+  endDot.setAttribute('fill', strokeColor);
+  endDot.style.color = strokeColor;
 
   svg.append(path, startDot, endDot);
 }
@@ -2464,15 +2586,17 @@ function renderScheduleView() {
   const laidOut = layoutOverlappingScheduleItems(rawItems);
   dom.scheduleTaskCounter.textContent = `${laidOut.length} 項行程`;
 
-  // 預設自動連結目前進行中的任務；若使用者手動選取了其他任務則保留選取
+  // 預設自動連結目前進行中的任務；若檢視今日且目前無進行中任務則顯示「本時段尚未安排」
   const hasSelected = laidOut.some((item) => item.task.id === state.selectedScheduleTaskId);
+  const isViewingToday = state.selectedDate === getTodayDateStr();
   if (!hasSelected || !state.scheduleSelectionPinned) {
-    const now = new Date();
-    const ongoing = laidOut.find((item) => isTaskOngoing(item.task, now));
-    const upcoming = getNextUpcomingTask(now);
-    const upcomingInList = upcoming && laidOut.find((item) => item.task.id === upcoming.task.id);
-    state.selectedScheduleTaskId =
-      ongoing?.task.id ?? upcomingInList?.task.id ?? laidOut[0]?.task.id ?? null;
+    if (isViewingToday) {
+      const now = new Date();
+      const ongoing = laidOut.find((item) => isTaskOngoing(item.task, now));
+      state.selectedScheduleTaskId = ongoing?.task.id ?? null;
+    } else {
+      state.selectedScheduleTaskId = laidOut[0]?.task.id ?? null;
+    }
     if (!hasSelected) {
       state.scheduleSelectionPinned = false;
     }

@@ -2127,15 +2127,18 @@ body {
 
 .schedule-connector-path {
   fill: none;
-  stroke-width: 2.2;
+  stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.9;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 55%, transparent));
+  opacity: 1;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, currentColor 75%, transparent));
   transition: stroke 0.25s ease, opacity 0.25s ease;
 }
 
 .schedule-connector-dot {
+  stroke: var(--surface-strong);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 70%, transparent));
   transition: fill 0.25s ease;
 }
 
