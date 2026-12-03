@@ -2144,7 +2144,7 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
     line1.textContent = `下一個：${upcoming.task.title}（${upcoming.task.startTime}）`;
     const line2 = document.createElement('span');
     line2.className = 'schedule-remaining__time';
-    line2.textContent = `距開始還有 ${formatCountdownHuman(upcoming.diffMs)}`;
+    line2.textContent = `距開始還有 ${formatCountdownHuman(upcoming.diffSec * 1000)}`;
     el.append(line1, line2);
     el.classList.add('is-upcoming');
   } else {
