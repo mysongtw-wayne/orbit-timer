@@ -2515,7 +2515,7 @@ body {
   flex: 1;
   width: 100%;
   min-height: 0;
-  padding: 14px 10px 10px;
+  padding: 12px 6px 10px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1.5px solid var(--border-strong);
@@ -2606,8 +2606,9 @@ body {
 }
 
 .schedule-clock-wrap {
-  width: clamp(144px, 24dvh, 210px);
-  height: clamp(144px, 24dvh, 210px);
+  width: min(100%, 340px, 38dvh);
+  aspect-ratio: 1;
+  height: auto;
   display: grid;
   place-items: center;
 }
@@ -3118,12 +3119,13 @@ body {
   }
 
   .schedule-detail-card {
-    padding: 10px 8px 8px;
+    padding: 10px 5px 8px;
   }
 
   .schedule-clock-wrap {
-    width: 186px;
-    height: 186px;
+    width: min(100%, 280px, 34dvh);
+    aspect-ratio: 1;
+    height: auto;
   }
 }
 
@@ -3194,8 +3196,9 @@ body {
   }
 
   .schedule-clock-wrap {
-    width: 148px;
-    height: 148px;
+    width: min(100%, 172px, 38dvh);
+    aspect-ratio: 1;
+    height: auto;
   }
 
   .schedule-detail-title,
@@ -3356,8 +3359,9 @@ body {
   }
 
   .schedule-clock-wrap {
-    width: clamp(120px, 20dvh, 162px);
-    height: clamp(120px, 20dvh, 162px);
+    width: min(100%, 260px, 32dvh);
+    aspect-ratio: 1;
+    height: auto;
   }
 
   .schedule-detail-time {
