@@ -1850,9 +1850,17 @@ function renderScheduleDetailClock(task) {
     svg.appendChild(tick);
   }
 
-  // 4. 真實時間指針（時針、分針、秒針）
+  // 4. 真實時間指針（時針針頭延伸虛線指向外圈紅點、加粗時針／分針、紅色秒針）
   const handsGroup = document.createElementNS(ns, 'g');
   handsGroup.setAttribute('id', 'alarmClockHands');
+
+  const hourRay = document.createElementNS(ns, 'line');
+  hourRay.setAttribute('id', 'alarmHourRay');
+  hourRay.setAttribute('class', 'alarm-clock__hour-ray');
+  hourRay.setAttribute('x1', String(cx));
+  hourRay.setAttribute('y1', String(cy - 46));
+  hourRay.setAttribute('x2', String(cx));
+  hourRay.setAttribute('y2', String(cy - (dialR - 5)));
 
   const hourHand = document.createElementNS(ns, 'line');
   hourHand.setAttribute('id', 'alarmHourHand');
@@ -1878,7 +1886,7 @@ function renderScheduleDetailClock(task) {
   secondHand.setAttribute('x2', String(cx));
   secondHand.setAttribute('y2', String(cy - 70));
 
-  handsGroup.append(hourHand, minuteHand, secondHand);
+  handsGroup.append(hourRay, hourHand, minuteHand, secondHand);
   svg.appendChild(handsGroup);
 
   // 5. 鐘面正中央顯示太陽（白天）或月亮（晚上）圖示
@@ -1991,10 +1999,12 @@ function updateScheduleClockNowDot(now = new Date()) {
   const minDeg = (m + s / 60) * 6;
   const secDeg = s * 6;
 
+  const hourRay = svg.querySelector('#alarmHourRay');
   const hourHand = svg.querySelector('#alarmHourHand');
   const minuteHand = svg.querySelector('#alarmMinuteHand');
   const secondHand = svg.querySelector('#alarmSecondHand');
 
+  if (hourRay) hourRay.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} ${cx} ${cy})`);
   if (hourHand) hourHand.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} ${cx} ${cy})`);
   if (minuteHand) minuteHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} ${cx} ${cy})`);
   if (secondHand) secondHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} ${cx} ${cy})`);
