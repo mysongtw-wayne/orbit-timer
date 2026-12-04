@@ -2058,10 +2058,12 @@ function updateScheduleRemainingText(task, now = new Date()) {
   };
 
   if (task.done) {
-    renderLines('已完成');
-    el.classList.add('is-done');
+    // 標題前方已標註「已完成」與刪除線，此處不再重複顯示
+    el.innerHTML = '';
+    el.hidden = true;
     return;
   }
+  el.hidden = false;
 
   const startMin = parseTimeToMinutes(task.startTime);
   const endMin = parseTimeToMinutes(task.endTime);
@@ -2283,6 +2285,7 @@ function renderScheduleDetail(task) {
       dom.scheduleDetailActions.hidden = true;
 
       renderScheduleDetailClock(null);
+      dom.scheduleDetailRemaining.hidden = false;
       if (isInspectingSlot) {
         dom.scheduleDetailRemaining.classList.remove('is-ongoing', 'is-upcoming', 'is-done', 'is-ended');
         dom.scheduleDetailRemaining.innerHTML =
@@ -2370,10 +2373,7 @@ function renderScheduleDetail(task) {
   const overdue = isTaskOverdue(task);
 
   if (task.done) {
-    const doneBadge = document.createElement('span');
-    doneBadge.className = 'schedule-badge schedule-badge--done';
-    doneBadge.textContent = '已完成';
-    dom.scheduleDetailBadges.appendChild(doneBadge);
+    // 標題前方已標註「已完成」，頂部不再重複顯示已完成徽章
   } else if (ongoing) {
     const liveBadge = document.createElement('span');
     liveBadge.className = 'schedule-badge schedule-badge--ongoing';
