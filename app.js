@@ -246,6 +246,7 @@ const dom = {
   scheduleInlineDesc: /** @type {HTMLTextAreaElement} */ (document.getElementById('scheduleInlineDesc')),
   scheduleInlineCancelBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineCancelBtn')),
   scheduleInlineSaveBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineSaveBtn')),
+  scheduleInlineDeleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineDeleteBtn')),
   scheduleDetailActions: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailActions')),
   scheduleToggleDoneBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleToggleDoneBtn')),
   wakeLockToggleBtn: /** @type {HTMLButtonElement} */ (document.getElementById('wakeLockToggleBtn')),
@@ -263,6 +264,7 @@ const dom = {
   closeQuickTimeDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeQuickTimeDialogBtn')),
   cancelQuickTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('cancelQuickTimeBtn')),
   saveQuickTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('saveQuickTimeBtn')),
+  quickTimeDeleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('quickTimeDeleteBtn')),
   quickTimeChips: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.quick-time-chip')),
 
   toast: /** @type {HTMLElement} */ (document.getElementById('toast')),
@@ -2975,8 +2977,9 @@ function openGcalDialog() {
 
 /**
  * @param {OrbitTask} [editingTask]
+ * @param {number} [presetStartMin] - 長按時間條空白處時預填的開始分鐘數
  */
-function openTaskDialog(editingTask) {
+function openTaskDialog(editingTask, presetStartMin) {
   if (!gcal?.isConnected()) {
     showToast('請先連結 Google 日曆，所有待辦皆同步至你的日曆');
     openGcalDialog();
@@ -2984,7 +2987,7 @@ function openTaskDialog(editingTask) {
   }
 
   if (editingTask) {
-    dom.taskDialogTitle.textContent = '編輯 Google 日曆行程';
+    dom.taskDialogTitle.textContent = '編輯任務';
     dom.taskIdInput.value = editingTask.id;
     dom.taskTitleInput.value = editingTask.title;
     dom.taskDescriptionInput.value = editingTask.description || '';
@@ -2997,8 +3000,14 @@ function openTaskDialog(editingTask) {
     if (radio) radio.checked = true;
     dom.deleteTaskBtn.hidden = false;
   } else {
-    const slot = getDefaultNextSlot();
-    dom.taskDialogTitle.textContent = '新增至 Google 日曆';
+    const slot =
+      typeof presetStartMin === 'number'
+        ? {
+            start: minutesToTimeStr(presetStartMin),
+            end: minutesToTimeStr(presetStartMin + 30),
+          }
+        : getDefaultNextSlot();
+    dom.taskDialogTitle.textContent = '加入任務';
     dom.taskIdInput.value = '';
     dom.taskTitleInput.value = '';
     dom.taskDescriptionInput.value = '';
@@ -3014,6 +3023,45 @@ function openTaskDialog(editingTask) {
 
   dom.taskDialog.showModal();
   dom.taskTitleInput.focus();
+}
+
+/**
+ * 確認並刪除指定任務（同步從 Google 行事曆與本機移除）
+ * @param {string} taskId
+ * @returns {Promise<boolean>}
+ */
+async function deleteTaskById(taskId) {
+  const target = state.tasks.find((t) => t.id === taskId);
+  if (!target) return false;
+
+  const confirmed = window.confirm(`確定要刪除「${target.title}」嗎？此動作將同步從 Google 行事曆移除。`);
+  if (!confirmed) return false;
+
+  const isDemoTask = target.id.startsWith('demo-');
+  try {
+    if (gcal?.isConnected() && target.gcalEventId && !isDemoTask) {
+      await gcal.deleteEvent(target.gcalEventId);
+    }
+    state.tasks = state.tasks.filter((t) => t.id !== taskId);
+    delete taskMetaMap[target.gcalEventId];
+    if (state.activeTaskId === taskId) {
+      state.activeTaskId = null;
+    }
+    if (state.selectedScheduleTaskId === taskId) {
+      exitScheduleInlineEdit();
+      state.selectedScheduleTaskId = null;
+      state.scheduleSelectionPinned = false;
+    }
+    persistTaskMeta();
+    saveCachedTasksForDate(state.selectedDate, state.tasks);
+    renderTasks();
+    updateClockDisplay();
+    showToast(`已刪除「${target.title}」並同步至 Google 行事曆`);
+    return true;
+  } catch (/** @type {any} */ err) {
+    showToast(`刪除失敗：${err?.message || '未知錯誤'}`);
+    return false;
+  }
 }
 
 function updateGcalUi() {
@@ -3365,24 +3413,25 @@ function bindEvents() {
   dom.deleteTaskBtn.addEventListener('click', async () => {
     const id = dom.taskIdInput.value;
     if (!id) return;
-    const target = state.tasks.find((t) => t.id === id);
-    if (!target) return;
-    dom.taskDialog.close();
-
-    try {
-      await gcal.deleteEvent(target.gcalEventId);
-      state.tasks = state.tasks.filter((t) => t.id !== id);
-      delete taskMetaMap[target.gcalEventId];
-      if (state.activeTaskId === id) {
-        state.activeTaskId = null;
-      }
-      persistTaskMeta();
-      renderTasks();
-      updateClockDisplay();
-      showToast('已從 Google 日曆移除行程');
-    } catch (/** @type {any} */ err) {
-      showToast(`刪除失敗：${err?.message || '未知錯誤'}`);
+    const deleted = await deleteTaskById(id);
+    if (deleted) {
+      dom.taskDialog.close();
     }
+  });
+
+  // 調整任務時間彈窗：刪除按鈕
+  dom.quickTimeDeleteBtn?.addEventListener('click', async () => {
+    if (!quickTimeTargetTaskId) return;
+    const deleted = await deleteTaskById(quickTimeTargetTaskId);
+    if (deleted) {
+      closeQuickTimeDialog();
+    }
+  });
+
+  // 右側任務框內嵌編輯表單：刪除按鈕
+  dom.scheduleInlineDeleteBtn?.addEventListener('click', async () => {
+    if (!state.selectedScheduleTaskId) return;
+    await deleteTaskById(state.selectedScheduleTaskId);
   });
 
   dom.closeTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
@@ -3531,15 +3580,74 @@ function bindEvents() {
   // 右側任務框「回到現在」按鈕
   dom.scheduleBackToNowBtn?.addEventListener('click', () => resetScheduleToNow());
 
-  // 時間條空白處：點兩下檢視該時間點（再點兩下回到現在），單擊不切換
+  // 時間條空白處：長按（500ms）開啟「加入任務」並帶入該時間點；點兩下檢視該時間點（再點兩下回到現在）
   if (dom.scheduleBar) {
+    /** @type {number | null} */
+    let barPressTimer = null;
+    let barPointerActive = false;
+    let barLongPressTriggered = false;
+    let barMoved = false;
+    let barStartX = 0;
+    let barStartY = 0;
     let lastBarTapAt = 0;
     let lastBarTapX = 0;
     let lastBarTapY = 0;
+
+    const getSnappedMinFromClientY = (/** @type {number} */ clientY) => {
+      const barRect = dom.scheduleBar.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientY - barRect.top) / barRect.height));
+      const rawMin = SCHEDULE_START_MIN + ratio * SCHEDULE_SPAN_MIN;
+      return Math.max(
+        SCHEDULE_START_MIN,
+        Math.min(SCHEDULE_END_MIN - 15, Math.round(rawMin / 15) * 15)
+      );
+    };
+
+    const clearBarPress = () => {
+      if (barPressTimer !== null) {
+        window.clearTimeout(barPressTimer);
+        barPressTimer = null;
+      }
+      barPointerActive = false;
+    };
+
+    dom.scheduleBar.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const targetEl = /** @type {HTMLElement | null} */ (e.target);
+      if (targetEl?.closest('.schedule-block')) return;
+
+      barPointerActive = true;
+      barLongPressTriggered = false;
+      barMoved = false;
+      barStartX = e.clientX;
+      barStartY = e.clientY;
+
+      barPressTimer = window.setTimeout(() => {
+        barPressTimer = null;
+        if (!barPointerActive || barMoved) return;
+        barLongPressTriggered = true;
+        clearBarPress();
+        const snappedMin = getSnappedMinFromClientY(barStartY);
+        openTaskDialog(undefined, snappedMin);
+      }, LONG_PRESS_MS);
+    });
+
+    dom.scheduleBar.addEventListener('pointermove', (e) => {
+      if (!barPointerActive) return;
+      if (Math.hypot(e.clientX - barStartX, e.clientY - barStartY) > 8) {
+        barMoved = true;
+        clearBarPress();
+      }
+    });
+
     dom.scheduleBar.addEventListener('pointerup', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       const targetEl = /** @type {HTMLElement | null} */ (e.target);
       if (targetEl?.closest('.schedule-block')) return;
+
+      const isTap = barPointerActive && !barLongPressTriggered && !barMoved;
+      clearBarPress();
+      if (!isTap) return;
 
       const nowMs = Date.now();
       const isDoubleTap =
@@ -3553,13 +3661,7 @@ function bindEvents() {
           resetScheduleToNow();
           return;
         }
-        const barRect = dom.scheduleBar.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (e.clientY - barRect.top) / barRect.height));
-        const rawMin = SCHEDULE_START_MIN + ratio * SCHEDULE_SPAN_MIN;
-        const snappedMin = Math.max(
-          SCHEDULE_START_MIN,
-          Math.min(SCHEDULE_END_MIN - 15, Math.round(rawMin / 15) * 15)
-        );
+        const snappedMin = getSnappedMinFromClientY(e.clientY);
         state.selectedScheduleTaskId = null;
         state.selectedScheduleSlotMin = snappedMin;
         state.scheduleSelectionPinned = true;
@@ -3570,6 +3672,12 @@ function bindEvents() {
         lastBarTapY = e.clientY;
       }
     });
+
+    dom.scheduleBar.addEventListener('pointercancel', clearBarPress);
+    dom.scheduleBar.addEventListener('pointerleave', () => {
+      if (barPointerActive) clearBarPress();
+    });
+    dom.scheduleBar.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   // 一日行程詳情卡操作按鈕

@@ -3092,9 +3092,16 @@ body {
 .schedule-inline-form__footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 6px;
   margin-top: 2px;
+}
+
+.schedule-inline-form__footer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .schedule-inline-form__footer .ctrl-btn {

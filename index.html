@@ -183,8 +183,11 @@
                 <textarea id="scheduleInlineDesc" rows="3" maxlength="1000" placeholder="輸入待辦細項、會議連結或筆記…"></textarea>
               </div>
               <div class="schedule-inline-form__footer">
-                <button type="button" class="ctrl-btn ctrl-btn--secondary" id="scheduleInlineCancelBtn">取消</button>
-                <button type="submit" class="ctrl-btn ctrl-btn--primary" id="scheduleInlineSaveBtn">儲存並同步</button>
+                <button type="button" class="ctrl-btn ctrl-btn--danger" id="scheduleInlineDeleteBtn">刪除</button>
+                <div class="schedule-inline-form__footer-right">
+                  <button type="button" class="ctrl-btn ctrl-btn--secondary" id="scheduleInlineCancelBtn">取消</button>
+                  <button type="submit" class="ctrl-btn ctrl-btn--primary" id="scheduleInlineSaveBtn">儲存並同步</button>
+                </div>
               </div>
             </form>
 
@@ -395,6 +398,7 @@
       </div>
 
       <div class="modal__footer">
+        <button type="button" class="ctrl-btn ctrl-btn--danger" id="quickTimeDeleteBtn">刪除</button>
         <div class="modal__footer-right">
           <button type="button" class="ctrl-btn ctrl-btn--secondary" id="cancelQuickTimeBtn">取消</button>
           <button type="submit" class="ctrl-btn ctrl-btn--primary" id="saveQuickTimeBtn">儲存並同步</button>
