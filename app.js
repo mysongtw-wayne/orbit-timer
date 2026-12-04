@@ -262,6 +262,52 @@ const dom = {
   toast: /** @type {HTMLElement} */ (document.getElementById('toast')),
 };
 
+const DONE_GCAL_PREFIX = '[已完成] ';
+const UNICODE_STRIKE_COMBINING = '\u0336';
+
+/**
+ * 檢查 Google 日曆標題是否已帶有「[已完成]」標記（同時相容舊版 ✅）
+ * @param {string} rawTitle
+ * @returns {boolean}
+ */
+function hasDonePrefix(rawTitle) {
+  return /^\s*(\[已完成\]|✅)\s*/.test(rawTitle || '');
+}
+
+/**
+ * 為文字套用 Unicode 組合刪除線（供 Google 行事曆純文字標題顯示刪除線）
+ * @param {string} text
+ * @returns {string}
+ */
+function applyUnicodeStrike(text) {
+  return Array.from(text)
+    .map((ch) => (/\s/.test(ch) ? ch : `${ch}${UNICODE_STRIKE_COMBINING}`))
+    .join('');
+}
+
+/**
+ * 去除 Google 日曆的「[已完成]」前綴與 Unicode 刪除線，100% 還原原始標題
+ * @param {string} rawTitle
+ * @returns {string}
+ */
+function stripDoneFormatting(rawTitle) {
+  const withoutPrefix = (rawTitle || '').replace(/^\s*(\[已完成\]|✅)\s*/, '');
+  const cleaned = withoutPrefix.replace(/\u0336/g, '').trim();
+  return cleaned || (rawTitle || '').replace(/\u0336/g, '').trim();
+}
+
+/**
+ * 依完成狀態組合寫回 Google 行事曆的事件標題
+ * 完成時為「[已完成] 原̶標̶題̶」，取消完成時精準還原原標題
+ * @param {string} title
+ * @param {boolean} done
+ * @returns {string}
+ */
+function formatGcalSummary(title, done) {
+  const clean = stripDoneFormatting(title);
+  return done ? `${DONE_GCAL_PREFIX}${applyUnicodeStrike(clean)}` : clean;
+}
+
 /**
  * 將 HH:MM 字串轉為當天分鐘數 (0 ~ 1439)
  * @param {string | undefined} timeStr
@@ -819,7 +865,7 @@ async function onArcDragEnd(event) {
   if (gcal?.isConnected() && task.gcalEventId) {
     try {
       await gcal.updateEvent(task.gcalEventId, {
-        title: task.title,
+        title: formatGcalSummary(task.title, task.done),
         dateStr: state.selectedDate,
         startTime: task.startTime,
         endTime: task.endTime,
@@ -2141,7 +2187,7 @@ async function saveScheduleInlineEdit() {
     dom.scheduleInlineSaveBtn.textContent = '同步中…';
     try {
       await gcal.updateEvent(task.gcalEventId, {
-        title,
+        title: formatGcalSummary(title, task.done),
         dateStr: state.selectedDate,
         startTime,
         endTime,
@@ -2544,7 +2590,7 @@ async function saveQuickTimeDialog() {
     dom.saveQuickTimeBtn.textContent = '同步中…';
     try {
       await gcal.updateEvent(task.gcalEventId, {
-        title: task.title,
+        title: formatGcalSummary(task.title, task.done),
         dateStr: state.selectedDate,
         startTime,
         endTime,
@@ -2809,10 +2855,10 @@ function selectTaskForClock(taskId) {
 }
 
 /**
- * 切換任務完成狀態（保留原內容不改動 Google 日曆標題，僅於介面標註「已完成」並加上刪除線）
+ * 切換任務完成狀態，並同步更新 Google 行事曆標題為「[已完成] 原̶標̶題̶」（取消時精準還原）
  * @param {string} taskId
  */
-function toggleTaskDone(taskId) {
+async function toggleTaskDone(taskId) {
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) return;
 
@@ -2833,7 +2879,31 @@ function toggleTaskDone(taskId) {
   renderTasks();
   updateClockDisplay();
 
-  showToast(nextDone ? `已標記「${task.title}」為已完成` : `已取消「${task.title}」的完成狀態`);
+  const isDemoTask = task.id.startsWith('demo-');
+  if (gcal?.isConnected() && task.gcalEventId && !isDemoTask) {
+    try {
+      await gcal.updateEvent(task.gcalEventId, {
+        title: formatGcalSummary(task.title, nextDone),
+        dateStr: state.selectedDate,
+        startTime: task.startTime,
+        endTime: task.endTime,
+        description: task.description || '',
+      });
+      showToast(
+        nextDone
+          ? `已標記「${task.title}」為已完成並同步至 Google 行事曆`
+          : `已還原「${task.title}」並同步至 Google 行事曆`
+      );
+    } catch (/** @type {any} */ err) {
+      showToast(
+        nextDone
+          ? `已在本機標記完成（Google 行事曆同步失敗：${err?.message || '未知錯誤'}）`
+          : `已在本機取消完成（Google 行事曆同步失敗：${err?.message || '未知錯誤'}）`
+      );
+    }
+  } else {
+    showToast(nextDone ? `已標記「${task.title}」為已完成` : `已取消「${task.title}」的完成狀態`);
+  }
 }
 
 function syncMinutesFromTimeRange() {
@@ -2956,20 +3026,25 @@ async function pullFromGoogleCalendar(silent = false) {
     /** @type {OrbitTask[]} */
     const syncedTasks = events.map((/** @type {any} */ ev, /** @type {number} */ idx) => {
       const savedMeta = taskMetaMap[ev.gcalEventId];
+      const isDone = hasDonePrefix(ev.title);
+      const cleanTitle = stripDoneFormatting(ev.title);
+      const color = savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length];
+      taskMetaMap[ev.gcalEventId] = { done: isDone, color };
       return {
         id: `gcal-${ev.gcalEventId}`,
         gcalEventId: ev.gcalEventId,
-        title: ev.title,
+        title: cleanTitle,
         startTime: ev.startTime,
         endTime: ev.endTime,
         minutes: ev.minutes,
         description: ev.description || '',
         htmlLink: ev.htmlLink || '',
         eventType: ev.eventType || 'default',
-        color: savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length],
-        done: savedMeta ? savedMeta.done : false,
+        color,
+        done: isDone,
       };
     });
+    persistTaskMeta();
 
     state.tasks = syncedTasks;
     saveCachedTasksForDate(state.selectedDate, syncedTasks);
@@ -3086,7 +3161,7 @@ function bindEvents() {
       if (!target) return;
       try {
         await gcal.updateEvent(target.gcalEventId, {
-          title,
+          title: formatGcalSummary(title, target.done),
           dateStr: state.selectedDate,
           startTime,
           endTime,
