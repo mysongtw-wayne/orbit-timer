@@ -263,7 +263,6 @@ const dom = {
 };
 
 const DONE_GCAL_PREFIX = '[已完成] ';
-const UNICODE_STRIKE_COMBINING = '\u0336';
 
 /**
  * 檢查 Google 日曆標題是否已帶有「[已完成]」標記（同時相容舊版 ✅）
@@ -275,18 +274,7 @@ function hasDonePrefix(rawTitle) {
 }
 
 /**
- * 為文字套用 Unicode 組合刪除線（供 Google 行事曆純文字標題顯示刪除線）
- * @param {string} text
- * @returns {string}
- */
-function applyUnicodeStrike(text) {
-  return Array.from(text)
-    .map((ch) => (/\s/.test(ch) ? ch : `${ch}${UNICODE_STRIKE_COMBINING}`))
-    .join('');
-}
-
-/**
- * 去除 Google 日曆的「[已完成]」前綴與 Unicode 刪除線，100% 還原原始標題
+ * 去除 Google 日曆的「[已完成]」前綴與任何殘留的組合刪除線字元，100% 還原原始標題
  * @param {string} rawTitle
  * @returns {string}
  */
@@ -298,14 +286,14 @@ function stripDoneFormatting(rawTitle) {
 
 /**
  * 依完成狀態組合寫回 Google 行事曆的事件標題
- * 完成時為「[已完成] 原̶標̶題̶」，取消完成時精準還原原標題
+ * （不使用 Unicode 組合刪除線，避免中文字型在 Google 行事曆顯示方框）
  * @param {string} title
  * @param {boolean} done
  * @returns {string}
  */
 function formatGcalSummary(title, done) {
   const clean = stripDoneFormatting(title);
-  return done ? `${DONE_GCAL_PREFIX}${applyUnicodeStrike(clean)}` : clean;
+  return done ? `${DONE_GCAL_PREFIX}${clean}` : clean;
 }
 
 /**
@@ -3023,6 +3011,9 @@ async function pullFromGoogleCalendar(silent = false) {
   try {
     const events = await gcal.listDayEvents(state.selectedDate);
 
+    /** @type {Array<{ eventId: string, title: string, startTime: string, endTime: string, description: string }>} */
+    const eventsToRepair = [];
+
     /** @type {OrbitTask[]} */
     const syncedTasks = events.map((/** @type {any} */ ev, /** @type {number} */ idx) => {
       const savedMeta = taskMetaMap[ev.gcalEventId];
@@ -3030,6 +3021,18 @@ async function pullFromGoogleCalendar(silent = false) {
       const cleanTitle = stripDoneFormatting(ev.title);
       const color = savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length];
       taskMetaMap[ev.gcalEventId] = { done: isDone, color };
+
+      // 若 Google 行事曆標題殘留先前不支援中文字型的 \u0336 刪除線字元，自動修復還原為乾淨文字
+      if (/\u0336/.test(ev.title)) {
+        eventsToRepair.push({
+          eventId: ev.gcalEventId,
+          title: formatGcalSummary(cleanTitle, isDone),
+          startTime: ev.startTime,
+          endTime: ev.endTime,
+          description: ev.description || '',
+        });
+      }
+
       return {
         id: `gcal-${ev.gcalEventId}`,
         gcalEventId: ev.gcalEventId,
@@ -3045,6 +3048,23 @@ async function pullFromGoogleCalendar(silent = false) {
       };
     });
     persistTaskMeta();
+
+    // 背景自動修復殘留 \u0336 的 Google 行事曆標題
+    if (eventsToRepair.length > 0) {
+      Promise.allSettled(
+        eventsToRepair.map((item) =>
+          gcal.updateEvent(item.eventId, {
+            title: item.title,
+            dateStr: state.selectedDate,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            description: item.description,
+          })
+        )
+      ).then(() => {
+        showToast(`已自動修復 ${eventsToRepair.length} 筆 Google 行事曆的中文標題`);
+      });
+    }
 
     state.tasks = syncedTasks;
     saveCachedTasksForDate(state.selectedDate, syncedTasks);
