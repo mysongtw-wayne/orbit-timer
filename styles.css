@@ -2386,8 +2386,24 @@ body {
 }
 
 .schedule-block.is-done .schedule-block__title {
+  opacity: 0.92;
+}
+
+.schedule-block__done-prefix {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(16, 185, 129, 0.28);
+  color: inherit;
+  font-size: 0.85em;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.schedule-block.is-done .schedule-block__title-text {
   text-decoration: line-through;
-  opacity: 0.85;
+  opacity: 0.82;
 }
 
 .schedule-block__title {
@@ -2799,6 +2815,29 @@ body {
   line-height: 1.25;
   color: var(--text-primary);
   word-break: break-word;
+}
+
+.done-inline-prefix {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+  font-size: 0.78rem;
+  font-weight: 700;
+  vertical-align: middle;
+  text-decoration: none;
+}
+
+.done-strikethrough {
+  text-decoration: line-through;
+  opacity: 0.68;
+}
+
+.schedule-note-box.is-done .schedule-note-box__text {
+  text-decoration: line-through;
+  opacity: 0.68;
 }
 
 .schedule-detail-time {
