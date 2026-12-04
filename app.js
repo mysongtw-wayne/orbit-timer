@@ -85,6 +85,7 @@ const state = {
   tasks: [],
   activeTaskId: null,
   selectedScheduleTaskId: null,
+  selectedScheduleSlotMin: null,
   scheduleSelectionPinned: false,
   scheduleEditing: false,
   hoveredTaskId: null,
@@ -219,6 +220,9 @@ const dom = {
   scheduleBlocks: /** @type {HTMLElement} */ (document.getElementById('scheduleBlocks')),
   scheduleNowLine: /** @type {HTMLElement} */ (document.getElementById('scheduleNowLine')),
   scheduleDetailCard: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailCard')),
+  schedulePinBar: /** @type {HTMLElement} */ (document.getElementById('schedulePinBar')),
+  schedulePinBarText: /** @type {HTMLElement} */ (document.getElementById('schedulePinBarText')),
+  scheduleBackToNowBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleBackToNowBtn')),
   scheduleDetailContent: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailContent')),
   scheduleClockSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleClockSvg')),
   scheduleDetailView: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailView')),
@@ -1079,13 +1083,12 @@ function updateNowMarker() {
 }
 
 /**
- * 判斷現在時間是否正好處於該任務的進行時段內
+ * 判斷現在時間是否落在該任務的起訖時間內（不論是否已完成）
  * @param {OrbitTask} task
  * @param {Date} [now=new Date()]
  * @returns {boolean}
  */
-function isTaskOngoing(task, now = new Date()) {
-  if (task.done) return false;
+function isTaskInCurrentTimeWindow(task, now = new Date()) {
   if (state.selectedDate !== getTodayDateStr()) return false;
   const startMin = parseTimeToMinutes(task.startTime);
   const endMin = parseTimeToMinutes(task.endTime);
@@ -1097,6 +1100,51 @@ function isTaskOngoing(task, now = new Date()) {
   return endSec > startSec
     ? nowSec >= startSec && nowSec < endSec
     : nowSec >= startSec || nowSec < endSec;
+}
+
+/**
+ * 找出目前時間對應的任務：優先未完成進行中，其次為已完成但仍在目前時段內的任務
+ * @param {OrbitTask[]} tasks
+ * @param {Date} [now=new Date()]
+ * @returns {OrbitTask | null}
+ */
+function findCurrentTimeTask(tasks, now = new Date()) {
+  const ongoing = tasks.find((t) => isTaskOngoing(t, now));
+  if (ongoing) return ongoing;
+  return tasks.find((t) => isTaskInCurrentTimeWindow(t, now)) || null;
+}
+
+/**
+ * 解除手動檢視，回到預設「追蹤現在時間與目前進行中任務」狀態
+ */
+function resetScheduleToNow() {
+  exitScheduleInlineEdit();
+  state.scheduleSelectionPinned = false;
+  state.selectedScheduleSlotMin = null;
+  if (state.selectedDate !== getTodayDateStr()) {
+    state.selectedDate = getTodayDateStr();
+    dom.gcalDateInput.value = state.selectedDate;
+    const cached = loadCachedTasksForDate(state.selectedDate);
+    if (cached) state.tasks = cached;
+    updateGcalUi();
+    if (gcal?.isConnected()) {
+      pullFromGoogleCalendar(true);
+    }
+  }
+  const currentTask = findCurrentTimeTask(state.tasks, new Date());
+  state.selectedScheduleTaskId = currentTask ? currentTask.id : null;
+  renderScheduleView();
+}
+
+/**
+ * 判斷現在時間是否正好處於該任務的進行時段內（尚未完成）
+ * @param {OrbitTask} task
+ * @param {Date} [now=new Date()]
+ * @returns {boolean}
+ */
+function isTaskOngoing(task, now = new Date()) {
+  if (task.done) return false;
+  return isTaskInCurrentTimeWindow(task, now);
 }
 
 /**
@@ -1426,14 +1474,14 @@ function updateClockDisplay() {
   updateScheduleNowLine(now);
   updateScheduleClockNowDot(now);
 
-  // 未手動鎖定其他任務時，隨時間推進自動切換至目前進行中任務（或空檔狀態）
+  // 未手動雙擊檢視其他任務／時段時，隨時間推進自動切換至目前時間對應的任務（或空檔）
   if (
     !state.scheduleSelectionPinned &&
     !state.scheduleEditing &&
     state.selectedDate === getTodayDateStr()
   ) {
-    const ongoingTask = state.tasks.find((t) => isTaskOngoing(t, now));
-    const desiredId = ongoingTask ? ongoingTask.id : null;
+    const currentTask = findCurrentTimeTask(state.tasks, now);
+    const desiredId = currentTask ? currentTask.id : null;
     if (desiredId !== state.selectedScheduleTaskId) {
       state.selectedScheduleTaskId = desiredId;
       renderScheduleView();
@@ -1444,6 +1492,7 @@ function updateClockDisplay() {
   if (selectedTask) {
     updateScheduleRemainingText(selectedTask, now);
   } else if (
+    state.selectedScheduleSlotMin === null &&
     state.selectedDate === getTodayDateStr() &&
     (gcal?.isConnected() || state.tasks.length > 0)
   ) {
@@ -2191,20 +2240,39 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
 function renderScheduleDetail(task) {
   if (!dom.scheduleDetailCard) return;
 
+  // 控制頂部「回到現在」提示列：僅於雙擊檢視其他任務或空白時段時顯示
+  if (dom.schedulePinBar) {
+    const isInspectingOther = state.scheduleSelectionPinned;
+    dom.schedulePinBar.hidden = !isInspectingOther;
+    if (isInspectingOther) {
+      if (state.selectedScheduleSlotMin !== null) {
+        dom.schedulePinBarText.textContent = `正在檢視 ${minutesToTimeStr(state.selectedScheduleSlotMin)} 時段`;
+      } else if (task) {
+        dom.schedulePinBarText.textContent = `正在檢視 ${task.startTime}–${task.endTime}`;
+      } else {
+        dom.schedulePinBarText.textContent = '正在檢視其他時段';
+      }
+    }
+  }
+
   if (!task) {
     exitScheduleInlineEdit();
+    const isInspectingSlot = state.scheduleSelectionPinned && state.selectedScheduleSlotMin !== null;
     const isTodayFreeSlot =
-      state.selectedDate === getTodayDateStr() &&
-      (Boolean(gcal?.isConnected()) || state.tasks.length > 0);
+      isInspectingSlot ||
+      (state.selectedDate === getTodayDateStr() &&
+        (Boolean(gcal?.isConnected()) || state.tasks.length > 0));
 
     if (isTodayFreeSlot) {
       dom.scheduleDetailEmpty.hidden = true;
       dom.scheduleDetailContent.hidden = false;
-      dom.scheduleDetailCard.style.setProperty('--detail-color', '#f43f5e');
+      dom.scheduleDetailCard.style.setProperty('--detail-color', isInspectingSlot ? '#38bdf8' : '#f43f5e');
 
       dom.scheduleDetailBadges.innerHTML = '';
       dom.scheduleDetailBadges.hidden = true;
-      dom.scheduleDetailTitle.textContent = '本時段尚未安排';
+      dom.scheduleDetailTitle.textContent = isInspectingSlot
+        ? `${minutesToTimeStr(/** @type {number} */ (state.selectedScheduleSlotMin))} 尚無安排`
+        : '本時段尚未安排';
       dom.scheduleDetailTitleBtn.disabled = true;
       dom.scheduleDetailTimeBtn.hidden = true;
       dom.scheduleNoteBtn.hidden = true;
@@ -2212,7 +2280,13 @@ function renderScheduleDetail(task) {
       dom.scheduleDetailActions.hidden = true;
 
       renderScheduleDetailClock(null);
-      updateScheduleFreeSlotRemaining(new Date());
+      if (isInspectingSlot) {
+        dom.scheduleDetailRemaining.classList.remove('is-ongoing', 'is-upcoming', 'is-done', 'is-ended');
+        dom.scheduleDetailRemaining.innerHTML =
+          '<span class="schedule-remaining__status">再點兩下時間條或按「回到現在」即可返回</span>';
+      } else {
+        updateScheduleFreeSlotRemaining(new Date());
+      }
       return;
     }
 
@@ -2333,6 +2407,17 @@ function renderScheduleConnector() {
     x1 = blockRect.right - stageRect.left + 3;
     y1 = blockRect.top + blockRect.height / 2 - stageRect.top;
     strokeColor = task.color;
+  } else if (state.scheduleSelectionPinned && state.selectedScheduleSlotMin !== null) {
+    // 雙擊時間條空白時段時，從該時間點位置以直角轉彎線連向右側卡片
+    const barRect = dom.scheduleBar.getBoundingClientRect();
+    const pct = Math.max(
+      0,
+      Math.min(1, (state.selectedScheduleSlotMin - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN)
+    );
+    x1 = barRect.right - stageRect.left + 2;
+    y1 = barRect.top + barRect.height * pct - stageRect.top;
+    strokeColor = '#38bdf8';
+    isNowFreeSlot = true;
   } else if (
     !dom.scheduleNowLine.hidden &&
     state.selectedDate === getTodayDateStr() &&
@@ -2510,7 +2595,7 @@ async function saveQuickTimeDialog() {
 }
 
 /**
- * 為時間條色塊綁定「短按選取」與「長按（500ms）開啟調整時間彈窗」，避免誤觸
+ * 為時間條色塊綁定「點兩下（雙擊）檢視／再點兩下回到現在」與「長按（500ms）調整時間」，單擊不切換避免誤觸
  * @param {HTMLElement} blockEl
  * @param {OrbitTask} task
  */
@@ -2522,6 +2607,9 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
   let pointerActive = false;
   let longPressTriggered = false;
   let moved = false;
+  let lastTapAt = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
 
   const clearPress = () => {
     if (pressTimer !== null) {
@@ -2534,6 +2622,7 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
 
   blockEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.stopPropagation();
     pointerActive = true;
     longPressTriggered = false;
     moved = false;
@@ -2548,7 +2637,8 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
       blockEl.classList.remove('is-pressing');
       exitScheduleInlineEdit();
       state.selectedScheduleTaskId = task.id;
-      state.scheduleSelectionPinned = !isTaskOngoing(task);
+      state.selectedScheduleSlotMin = null;
+      state.scheduleSelectionPinned = !isTaskInCurrentTimeWindow(task);
       renderScheduleView();
       openQuickTimeDialog(task);
     }, LONG_PRESS_MS);
@@ -2562,16 +2652,34 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
     }
   });
 
-  blockEl.addEventListener('pointerup', () => {
+  blockEl.addEventListener('pointerup', (e) => {
     if (!pointerActive) return;
-    const shouldSelect = !longPressTriggered && !moved;
+    e.stopPropagation();
+    const isTap = !longPressTriggered && !moved;
     clearPress();
-    if (shouldSelect) {
+    if (!isTap) return;
+
+    const nowMs = Date.now();
+    const isDoubleTap =
+      nowMs - lastTapAt <= 360 &&
+      Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) <= 22;
+
+    if (isDoubleTap) {
+      lastTapAt = 0;
       exitScheduleInlineEdit();
-      state.selectedScheduleTaskId = task.id;
-      // 點選進行中任務時恢復自動追蹤；點選其他任務則鎖定顯示該任務
-      state.scheduleSelectionPinned = !isTaskOngoing(task);
-      renderScheduleView();
+      // 若目前已經雙擊鎖定在此任務上，再點兩下即回到預設「現在時間」
+      if (state.scheduleSelectionPinned && state.selectedScheduleTaskId === task.id) {
+        resetScheduleToNow();
+      } else {
+        state.selectedScheduleTaskId = task.id;
+        state.selectedScheduleSlotMin = null;
+        state.scheduleSelectionPinned = !isTaskInCurrentTimeWindow(task);
+        renderScheduleView();
+      }
+    } else {
+      lastTapAt = nowMs;
+      lastTapX = e.clientX;
+      lastTapY = e.clientY;
     }
   });
 
@@ -2614,14 +2722,17 @@ function renderScheduleView() {
   const laidOut = layoutOverlappingScheduleItems(rawItems);
   dom.scheduleTaskCounter.textContent = `${laidOut.length} 項行程`;
 
-  // 預設自動連結目前進行中的任務；若檢視今日且目前無進行中任務則顯示「本時段尚未安排」
+  // 預設自動連結目前時間的任務（含剛標記完成仍在該時段內者）；若檢視空白時段則保持空白
   const hasSelected = laidOut.some((item) => item.task.id === state.selectedScheduleTaskId);
   const isViewingToday = state.selectedDate === getTodayDateStr();
-  if (!hasSelected || !state.scheduleSelectionPinned) {
+  const isPinnedSlot = state.scheduleSelectionPinned && state.selectedScheduleSlotMin !== null;
+  if (!isPinnedSlot && (!hasSelected || !state.scheduleSelectionPinned)) {
     if (isViewingToday) {
-      const now = new Date();
-      const ongoing = laidOut.find((item) => isTaskOngoing(item.task, now));
-      state.selectedScheduleTaskId = ongoing?.task.id ?? null;
+      const currentTask = findCurrentTimeTask(
+        laidOut.map((item) => item.task),
+        new Date()
+      );
+      state.selectedScheduleTaskId = currentTask ? currentTask.id : null;
     } else {
       state.selectedScheduleTaskId = laidOut[0]?.task.id ?? null;
     }
@@ -2668,7 +2779,7 @@ function renderScheduleView() {
     titleEl.className = 'schedule-block__title';
     titleEl.textContent = task.done ? `✓ ${task.title}` : task.title;
 
-    btn.title = '短按檢視詳情・長按調整時間';
+    btn.title = '點兩下檢視詳情（再點兩下回到現在）・長按調整時間';
     btn.appendChild(titleEl);
     attachScheduleBlockPressHandlers(btn, task);
     btn.addEventListener('keydown', (e) => {
@@ -2718,8 +2829,8 @@ async function toggleTaskDone(taskId) {
   task.done = nextDone;
   taskMetaMap[task.gcalEventId] = { done: nextDone, color: task.color };
 
-  // 若正在檢視該任務詳情，維持選取在這個任務上，讓使用者立刻看到「已完成」狀態
-  if (state.selectedScheduleTaskId === task.id) {
+  // 若正在檢視非目前時段的任務則維持鎖定；若原本就是預設追蹤現在，則讓 findCurrentTimeTask 自然保留至時段結束
+  if (state.selectedScheduleTaskId === task.id && !isTaskInCurrentTimeWindow(task)) {
     state.scheduleSelectionPinned = true;
   }
   if (nextDone && state.activeTaskId === task.id) {
@@ -3230,9 +3341,53 @@ function bindEvents() {
 
   dom.schedulePrevWeekBtn.addEventListener('click', () => shiftSelectedDate(-7));
   dom.schedulePrevDayBtn.addEventListener('click', () => shiftSelectedDate(-1));
-  dom.scheduleTodayBtn.addEventListener('click', () => applySelectedDate(getTodayDateStr()));
+  dom.scheduleTodayBtn.addEventListener('click', () => resetScheduleToNow());
   dom.scheduleNextDayBtn.addEventListener('click', () => shiftSelectedDate(1));
   dom.scheduleNextWeekBtn.addEventListener('click', () => shiftSelectedDate(7));
+
+  // 右側任務框「回到現在」按鈕
+  dom.scheduleBackToNowBtn?.addEventListener('click', () => resetScheduleToNow());
+
+  // 時間條空白處：點兩下檢視該時間點（再點兩下回到現在），單擊不切換
+  if (dom.scheduleBar) {
+    let lastBarTapAt = 0;
+    let lastBarTapX = 0;
+    let lastBarTapY = 0;
+    dom.scheduleBar.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const targetEl = /** @type {HTMLElement | null} */ (e.target);
+      if (targetEl?.closest('.schedule-block')) return;
+
+      const nowMs = Date.now();
+      const isDoubleTap =
+        nowMs - lastBarTapAt <= 360 &&
+        Math.hypot(e.clientX - lastBarTapX, e.clientY - lastBarTapY) <= 24;
+
+      if (isDoubleTap) {
+        lastBarTapAt = 0;
+        exitScheduleInlineEdit();
+        if (state.scheduleSelectionPinned && state.selectedScheduleSlotMin !== null) {
+          resetScheduleToNow();
+          return;
+        }
+        const barRect = dom.scheduleBar.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientY - barRect.top) / barRect.height));
+        const rawMin = SCHEDULE_START_MIN + ratio * SCHEDULE_SPAN_MIN;
+        const snappedMin = Math.max(
+          SCHEDULE_START_MIN,
+          Math.min(SCHEDULE_END_MIN - 15, Math.round(rawMin / 15) * 15)
+        );
+        state.selectedScheduleTaskId = null;
+        state.selectedScheduleSlotMin = snappedMin;
+        state.scheduleSelectionPinned = true;
+        renderScheduleView();
+      } else {
+        lastBarTapAt = nowMs;
+        lastBarTapX = e.clientX;
+        lastBarTapY = e.clientY;
+      }
+    });
+  }
 
   // 一日行程詳情卡操作按鈕
   dom.scheduleToggleDoneBtn.addEventListener('click', () => {

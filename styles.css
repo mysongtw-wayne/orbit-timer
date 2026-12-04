@@ -2540,6 +2540,55 @@ body {
   display: none;
 }
 
+/* 檢視其他時段時顯示的「回到現在」狀態列 */
+.schedule-pin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-start) 35%, transparent);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.schedule-pin-bar[hidden] {
+  display: none;
+}
+
+.schedule-pin-bar__text {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.schedule-pin-bar__btn {
+  appearance: none;
+  border: none;
+  background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.schedule-pin-bar__btn:hover {
+  filter: brightness(1.08);
+}
+
+.schedule-pin-bar__btn:active {
+  transform: scale(0.95);
+}
+
 .schedule-clock-wrap {
   width: clamp(144px, 24dvh, 210px);
   height: clamp(144px, 24dvh, 210px);
