@@ -207,6 +207,16 @@
             <button type="button" class="ctrl-btn ctrl-btn--primary" id="scheduleEmptyActionBtn">連結 Google 日曆</button>
           </div>
         </div>
+
+        <!-- 任務框下方：手機／iPad 螢幕防休眠開關 -->
+        <button type="button" class="wake-lock-btn" id="wakeLockToggleBtn" aria-pressed="false" title="開啟後防止手機與 iPad 自動休眠鎖定">
+          <span class="wake-lock-btn__dot" aria-hidden="true"></span>
+          <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          </svg>
+          <span class="wake-lock-btn__label" id="wakeLockLabel">螢幕防休眠：關</span>
+        </button>
       </aside>
     </section>
 

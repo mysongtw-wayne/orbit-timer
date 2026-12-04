@@ -91,6 +91,7 @@ const state = {
   hoveredTaskId: null,
   hideDone: false,
   soundEnabled: true,
+  keepAwake: false,
   selectedDate: getTodayDateStr(),
   gcalSyncing: false,
 };
@@ -106,6 +107,9 @@ let toastTimer = null;
 
 /** @type {AudioContext | null} */
 let audioCtx = null;
+
+/** @type {any} */
+let wakeLockSentinel = null;
 
 /** @type {any} */
 const gcal = /** @type {any} */ (window).orbitGCal;
@@ -244,6 +248,8 @@ const dom = {
   scheduleInlineSaveBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleInlineSaveBtn')),
   scheduleDetailActions: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailActions')),
   scheduleToggleDoneBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleToggleDoneBtn')),
+  wakeLockToggleBtn: /** @type {HTMLButtonElement} */ (document.getElementById('wakeLockToggleBtn')),
+  wakeLockLabel: /** @type {HTMLElement} */ (document.getElementById('wakeLockLabel')),
   scheduleDetailEmpty: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailEmpty')),
   scheduleEmptyTitle: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyTitle')),
   scheduleEmptyDesc: /** @type {HTMLElement} */ (document.getElementById('scheduleEmptyDesc')),
@@ -263,6 +269,7 @@ const dom = {
 };
 
 const DONE_GCAL_PREFIX = '[已完成] ';
+const GCAL_DONE_COLOR_ID = null; // null 代表清除自訂色，改回 Google 行事曆預設顏色
 
 /**
  * 檢查 Google 日曆標題是否已帶有「[已完成]」標記（同時相容舊版 ✅）
@@ -2090,15 +2097,26 @@ function updateScheduleRemainingText(task, now = new Date()) {
 
   const nowMs = now.getTime();
   if (nowMs >= startDate.getTime() && nowMs < endDate.getTime()) {
-    // 進行中時不顯示上方「進行中」一行，直接顯示剩餘時間
+    // 進行中：「剩餘時間」小字在上，時間大字在下一行，顯眼黃色
     el.innerHTML = '';
+    const labelLine = document.createElement('span');
+    labelLine.className = 'schedule-remaining__label';
+    labelLine.textContent = '剩餘時間';
     const timeLine = document.createElement('span');
     timeLine.className = 'schedule-remaining__time';
-    timeLine.textContent = `剩餘時間 ${formatCountdownHuman(endDate.getTime() - nowMs)}`;
-    el.appendChild(timeLine);
+    timeLine.textContent = formatCountdownHuman(endDate.getTime() - nowMs);
+    el.append(labelLine, timeLine);
     el.classList.add('is-ongoing');
   } else if (nowMs < startDate.getTime()) {
-    renderLines('尚未開始', `距開始還有 ${formatCountdownHuman(startDate.getTime() - nowMs)}`);
+    // 尚未開始：「距開始還有」小字在上，時間大字在下一行，顯眼黃色
+    el.innerHTML = '';
+    const labelLine = document.createElement('span');
+    labelLine.className = 'schedule-remaining__label';
+    labelLine.textContent = '距開始還有';
+    const timeLine = document.createElement('span');
+    timeLine.className = 'schedule-remaining__time';
+    timeLine.textContent = formatCountdownHuman(startDate.getTime() - nowMs);
+    el.append(labelLine, timeLine);
     el.classList.add('is-upcoming');
   } else {
     renderLines('已結束', `逾時 ${formatCountdownHuman(nowMs - endDate.getTime())}`);
@@ -2235,10 +2253,13 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
     const line1 = document.createElement('span');
     line1.className = 'schedule-remaining__status';
     line1.textContent = `下一個：${upcoming.task.title}（${upcoming.task.startTime}）`;
+    const labelLine = document.createElement('span');
+    labelLine.className = 'schedule-remaining__label';
+    labelLine.textContent = '距開始還有';
     const line2 = document.createElement('span');
     line2.className = 'schedule-remaining__time';
-    line2.textContent = `距開始還有 ${formatCountdownHuman(upcoming.diffSec * 1000)}`;
-    el.append(line1, line2);
+    line2.textContent = formatCountdownHuman(upcoming.diffSec * 1000);
+    el.append(line1, labelLine, line2);
     el.classList.add('is-upcoming');
   } else {
     const line1 = document.createElement('span');
@@ -2861,8 +2882,18 @@ async function toggleTaskDone(taskId) {
   if (!task) return;
 
   const nextDone = !task.done;
+  const prevMeta = taskMetaMap[task.gcalEventId] || {};
+  const origGcalColorId =
+    prevMeta.origGcalColorId !== undefined
+      ? prevMeta.origGcalColorId
+      : task.gcalColorId || null;
+
   task.done = nextDone;
-  taskMetaMap[task.gcalEventId] = { done: nextDone, color: task.color };
+  taskMetaMap[task.gcalEventId] = {
+    done: nextDone,
+    color: task.color,
+    origGcalColorId,
+  };
 
   // 若正在檢視非目前時段的任務則維持鎖定；若原本就是預設追蹤現在，則讓 findCurrentTimeTask 自然保留至時段結束
   if (state.selectedScheduleTaskId === task.id && !isTaskInCurrentTimeWindow(task)) {
@@ -2880,16 +2911,19 @@ async function toggleTaskDone(taskId) {
   const isDemoTask = task.id.startsWith('demo-');
   if (gcal?.isConnected() && task.gcalEventId && !isDemoTask) {
     try {
+      const nextColorId = nextDone ? GCAL_DONE_COLOR_ID : origGcalColorId;
       await gcal.updateEvent(task.gcalEventId, {
         title: formatGcalSummary(task.title, nextDone),
         dateStr: state.selectedDate,
         startTime: task.startTime,
         endTime: task.endTime,
         description: task.description || '',
+        colorId: nextColorId,
       });
+      task.gcalColorId = nextColorId;
       showToast(
         nextDone
-          ? `已標記「${task.title}」為已完成並同步至 Google 行事曆`
+          ? `已標記「${task.title}」為已完成（行事曆已設為預設顏色）`
           : `已還原「${task.title}」並同步至 Google 行事曆`
       );
     } catch (/** @type {any} */ err) {
@@ -3030,16 +3064,22 @@ async function pullFromGoogleCalendar(silent = false) {
       const isDone = hasDonePrefix(ev.title);
       const cleanTitle = stripDoneFormatting(ev.title);
       const color = savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length];
-      taskMetaMap[ev.gcalEventId] = { done: isDone, color };
+      const origGcalColorId =
+        savedMeta?.origGcalColorId !== undefined
+          ? savedMeta.origGcalColorId
+          : ev.gcalColorId || null;
+      taskMetaMap[ev.gcalEventId] = { done: isDone, color, origGcalColorId };
 
-      // 若 Google 行事曆標題殘留先前不支援中文字型的 \u0336 刪除線字元，自動修復還原為乾淨文字
-      if (/\u0336/.test(ev.title)) {
+      // 若 Google 行事曆標題殘留 \u0336 或已完成但尚未切回預設顏色，自動同步更新
+      const needsRepair = /\u0336/.test(ev.title) || (isDone && ev.gcalColorId !== GCAL_DONE_COLOR_ID);
+      if (needsRepair) {
         eventsToRepair.push({
           eventId: ev.gcalEventId,
           title: formatGcalSummary(cleanTitle, isDone),
           startTime: ev.startTime,
           endTime: ev.endTime,
           description: ev.description || '',
+          colorId: isDone ? GCAL_DONE_COLOR_ID : origGcalColorId,
         });
       }
 
@@ -3053,6 +3093,7 @@ async function pullFromGoogleCalendar(silent = false) {
         description: ev.description || '',
         htmlLink: ev.htmlLink || '',
         eventType: ev.eventType || 'default',
+        gcalColorId: isDone ? GCAL_DONE_COLOR_ID : ev.gcalColorId,
         color,
         done: isDone,
       };
@@ -3069,10 +3110,11 @@ async function pullFromGoogleCalendar(silent = false) {
             startTime: item.startTime,
             endTime: item.endTime,
             description: item.description,
+            colorId: item.colorId,
           })
         )
       ).then(() => {
-        showToast(`已自動修復 ${eventsToRepair.length} 筆 Google 行事曆的中文標題`);
+        showToast(`已自動同步更新 ${eventsToRepair.length} 筆已完成行程的標題與預設顏色`);
       });
     }
 
@@ -3114,6 +3156,81 @@ function attachDialogLightDismissFallback(dialog) {
       dialog.close();
     }
   });
+}
+
+function updateWakeLockUi() {
+  if (!dom.wakeLockToggleBtn || !dom.wakeLockLabel) return;
+  const active = Boolean(state.keepAwake);
+  dom.wakeLockToggleBtn.setAttribute('aria-pressed', String(active));
+  dom.wakeLockLabel.textContent = active ? '螢幕防休眠：開（常亮中）' : '螢幕防休眠：關';
+}
+
+/**
+ * 申請螢幕防休眠鎖定（Screen Wake Lock API）
+ * @param {boolean} [silent=false]
+ */
+async function requestScreenWakeLock(silent = false) {
+  const nav = /** @type {any} */ (navigator);
+  if (!nav?.wakeLock?.request) {
+    state.keepAwake = false;
+    updateWakeLockUi();
+    if (!silent) {
+      showToast('此瀏覽器不支援螢幕防休眠（請使用新版 Safari 或 Chrome）');
+    }
+    return;
+  }
+  try {
+    if (wakeLockSentinel) {
+      await wakeLockSentinel.release().catch(() => {});
+      wakeLockSentinel = null;
+    }
+    wakeLockSentinel = await nav.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+    });
+    state.keepAwake = true;
+    updateWakeLockUi();
+    if (!silent) {
+      showToast('已開啟螢幕防休眠，畫面將保持常亮');
+    }
+  } catch {
+    state.keepAwake = false;
+    updateWakeLockUi();
+    if (!silent) {
+      showToast('無法啟用螢幕防休眠（可能因省電模式限制）');
+    }
+  }
+}
+
+/**
+ * 釋放螢幕防休眠鎖定
+ * @param {boolean} [silent=false]
+ */
+async function releaseScreenWakeLock(silent = false) {
+  state.keepAwake = false;
+  if (wakeLockSentinel) {
+    try {
+      await wakeLockSentinel.release();
+    } catch {
+      // 忽略釋放錯誤
+    }
+    wakeLockSentinel = null;
+  }
+  updateWakeLockUi();
+  if (!silent) {
+    showToast('已關閉螢幕防休眠');
+  }
+}
+
+/**
+ * 切換螢幕防休眠開關
+ */
+async function toggleScreenWakeLock() {
+  if (state.keepAwake) {
+    await releaseScreenWakeLock(false);
+  } else {
+    await requestScreenWakeLock(false);
+  }
 }
 
 function toggleColorScheme() {
@@ -3461,6 +3578,11 @@ function bindEvents() {
     toggleTaskDone(state.selectedScheduleTaskId);
   });
 
+  // 任務框下方：手機／iPad 螢幕防休眠開關
+  dom.wakeLockToggleBtn?.addEventListener('click', () => {
+    toggleScreenWakeLock();
+  });
+
   dom.scheduleEmptyActionBtn.addEventListener('click', () => {
     if (gcal?.isConnected()) {
       openTaskDialog();
@@ -3482,8 +3604,13 @@ function bindEvents() {
   );
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && gcal?.isConnected()) {
-      pullFromGoogleCalendar(true);
+    if (document.visibilityState === 'visible') {
+      if (state.keepAwake && !wakeLockSentinel) {
+        requestScreenWakeLock(true);
+      }
+      if (gcal?.isConnected()) {
+        pullFromGoogleCalendar(true);
+      }
     }
   });
 

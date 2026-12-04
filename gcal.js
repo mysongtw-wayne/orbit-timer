@@ -22,6 +22,7 @@ const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/
  * @property {string} startTime - HH:MM
  * @property {string} endTime - HH:MM
  * @property {string} [description] - 任務內容／備註
+ * @property {string | null} [colorId] - Google 行事曆事件顏色 ID（'10' 為綠色，null 還原預設色）
  */
 
 /**
@@ -34,6 +35,7 @@ const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/
  * @property {string} description
  * @property {string} htmlLink
  * @property {string} eventType
+ * @property {string | null} gcalColorId
  */
 
 class GoogleCalendarSync {
@@ -444,6 +446,7 @@ class GoogleCalendarSync {
         description: typeof item.description === 'string' ? item.description : '',
         htmlLink: typeof item.htmlLink === 'string' ? item.htmlLink : '',
         eventType: typeof item.eventType === 'string' ? item.eventType : 'default',
+        gcalColorId: typeof item.colorId === 'string' ? item.colorId : null,
       });
     }
     return result;
@@ -502,6 +505,9 @@ class GoogleCalendarSync {
     };
     if (typeof payload.description === 'string') {
       body.description = payload.description;
+    }
+    if (payload.colorId !== undefined) {
+      body.colorId = payload.colorId;
     }
     await this.apiRequest(`${GCAL_API_BASE}/${encodeURIComponent(eventId)}`, {
       method: 'PATCH',
