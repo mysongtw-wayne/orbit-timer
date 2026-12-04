@@ -194,7 +194,6 @@ const dom = {
   taskSyncHint: /** @type {HTMLElement} */ (document.getElementById('taskSyncHint')),
   deleteTaskBtn: /** @type {HTMLButtonElement} */ (document.getElementById('deleteTaskBtn')),
   closeTaskDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeTaskDialogBtn')),
-  cancelTaskDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('cancelTaskDialogBtn')),
 
   gcalDialog: /** @type {HTMLDialogElement} */ (document.getElementById('gcalDialog')),
   closeGcalDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeGcalDialogBtn')),
@@ -262,7 +261,6 @@ const dom = {
   quickTimeStartInput: /** @type {HTMLInputElement} */ (document.getElementById('quickTimeStartInput')),
   quickTimeEndInput: /** @type {HTMLInputElement} */ (document.getElementById('quickTimeEndInput')),
   closeQuickTimeDialogBtn: /** @type {HTMLButtonElement} */ (document.getElementById('closeQuickTimeDialogBtn')),
-  cancelQuickTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('cancelQuickTimeBtn')),
   saveQuickTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('saveQuickTimeBtn')),
   quickTimeDeleteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('quickTimeDeleteBtn')),
   quickTimeChips: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.quick-time-chip')),
@@ -3435,7 +3433,6 @@ function bindEvents() {
   });
 
   dom.closeTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
-  dom.cancelTaskDialogBtn.addEventListener('click', () => dom.taskDialog.close());
 
   // 重新載入頁面按鈕（方便 iPad / iPhone 主畫面全螢幕模式隨時刷新）
   dom.reloadPageBtn?.addEventListener('click', () => {
@@ -3728,7 +3725,6 @@ function bindEvents() {
     saveQuickTimeDialog();
   });
   dom.closeQuickTimeDialogBtn.addEventListener('click', () => dom.quickTimeDialog.close());
-  dom.cancelQuickTimeBtn.addEventListener('click', () => dom.quickTimeDialog.close());
   dom.quickTimeChips.forEach((chip) => {
     chip.addEventListener('click', () => {
       const shift = Number(chip.dataset.shift || '0');
