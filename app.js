@@ -258,6 +258,37 @@ const dom = {
   toast: /** @type {HTMLElement} */ (document.getElementById('toast')),
 };
 
+const DONE_TITLE_PREFIX = '✅ ';
+
+/**
+ * 檢查 Google 日曆標題是否已帶有完成前綴（✅）
+ * @param {string} rawTitle
+ * @returns {boolean}
+ */
+function hasDonePrefix(rawTitle) {
+  return /^\s*✅\s*/.test(rawTitle || '');
+}
+
+/**
+ * 移除標題開頭的完成前綴（✅），確保介面顯示乾淨名稱
+ * @param {string} rawTitle
+ * @returns {string}
+ */
+function stripDonePrefix(rawTitle) {
+  return (rawTitle || '').replace(/^\s*✅\s*/, '').trim() || rawTitle || '';
+}
+
+/**
+ * 依完成狀態組合寫回 Google 日曆的事件標題
+ * @param {string} title
+ * @param {boolean} done
+ * @returns {string}
+ */
+function formatGcalSummary(title, done) {
+  const clean = stripDonePrefix(title);
+  return done ? `${DONE_TITLE_PREFIX}${clean}` : clean;
+}
+
 /**
  * 將 HH:MM 字串轉為當天分鐘數 (0 ~ 1439)
  * @param {string | undefined} timeStr
@@ -815,7 +846,7 @@ async function onArcDragEnd(event) {
   if (gcal?.isConnected() && task.gcalEventId) {
     try {
       await gcal.updateEvent(task.gcalEventId, {
-        title: task.title,
+        title: formatGcalSummary(task.title, task.done),
         dateStr: state.selectedDate,
         startTime: task.startTime,
         endTime: task.endTime,
@@ -2092,7 +2123,7 @@ async function saveScheduleInlineEdit() {
     dom.scheduleInlineSaveBtn.textContent = '同步中…';
     try {
       await gcal.updateEvent(task.gcalEventId, {
-        title,
+        title: formatGcalSummary(title, task.done),
         dateStr: state.selectedDate,
         startTime,
         endTime,
@@ -2446,7 +2477,7 @@ async function saveQuickTimeDialog() {
     dom.saveQuickTimeBtn.textContent = '同步中…';
     try {
       await gcal.updateEvent(task.gcalEventId, {
-        title: task.title,
+        title: formatGcalSummary(task.title, task.done),
         dateStr: state.selectedDate,
         startTime,
         endTime,
@@ -2635,7 +2666,7 @@ function renderScheduleView() {
 
     const titleEl = document.createElement('span');
     titleEl.className = 'schedule-block__title';
-    titleEl.textContent = task.title;
+    titleEl.textContent = task.done ? `✓ ${task.title}` : task.title;
 
     btn.title = '短按檢視詳情・長按調整時間';
     btn.appendChild(titleEl);
@@ -2675,19 +2706,56 @@ function selectTaskForClock(taskId) {
 }
 
 /**
+ * 切換任務完成狀態，並同步標記至 Google 日曆（加上或移除「✅ 」前綴）
  * @param {string} taskId
  */
-function toggleTaskDone(taskId) {
+async function toggleTaskDone(taskId) {
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) return;
-  task.done = !task.done;
-  taskMetaMap[task.gcalEventId] = { done: task.done, color: task.color };
-  if (task.done && state.activeTaskId === task.id) {
+
+  const prevDone = task.done;
+  const nextDone = !prevDone;
+  task.done = nextDone;
+  taskMetaMap[task.gcalEventId] = { done: nextDone, color: task.color };
+
+  // 若正在檢視該任務詳情，維持選取在這個任務上，讓使用者立刻看到「已完成」狀態
+  if (state.selectedScheduleTaskId === task.id) {
+    state.scheduleSelectionPinned = true;
+  }
+  if (nextDone && state.activeTaskId === task.id) {
     state.activeTaskId = null;
   }
+
   persistTaskMeta();
+  saveCachedTasksForDate(state.selectedDate, state.tasks);
   renderTasks();
   updateClockDisplay();
+
+  const isDemoTask = task.id.startsWith('demo-');
+  if (gcal?.isConnected() && task.gcalEventId && !isDemoTask) {
+    try {
+      await gcal.updateEvent(task.gcalEventId, {
+        title: formatGcalSummary(task.title, nextDone),
+        dateStr: state.selectedDate,
+        startTime: task.startTime,
+        endTime: task.endTime,
+        description: task.description || '',
+      });
+      showToast(
+        nextDone
+          ? `已標記「${task.title}」為已完成並同步至 Google 日曆`
+          : `已取消「${task.title}」的完成狀態並同步至 Google 日曆`
+      );
+    } catch (/** @type {any} */ err) {
+      showToast(
+        nextDone
+          ? `已在本機標記完成（Google 日曆同步失敗：${err?.message || '未知錯誤'}）`
+          : `已在本機取消完成（Google 日曆同步失敗：${err?.message || '未知錯誤'}）`
+      );
+    }
+  } else {
+    showToast(nextDone ? `已標記「${task.title}」為已完成` : `已取消「${task.title}」的完成狀態`);
+  }
 }
 
 function syncMinutesFromTimeRange() {
@@ -2810,20 +2878,26 @@ async function pullFromGoogleCalendar(silent = false) {
     /** @type {OrbitTask[]} */
     const syncedTasks = events.map((/** @type {any} */ ev, /** @type {number} */ idx) => {
       const savedMeta = taskMetaMap[ev.gcalEventId];
+      const doneInGcal = hasDonePrefix(ev.title);
+      const cleanTitle = stripDonePrefix(ev.title);
+      const isDone = doneInGcal;
+      const color = savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length];
+      taskMetaMap[ev.gcalEventId] = { done: isDone, color };
       return {
         id: `gcal-${ev.gcalEventId}`,
         gcalEventId: ev.gcalEventId,
-        title: ev.title,
+        title: cleanTitle,
         startTime: ev.startTime,
         endTime: ev.endTime,
         minutes: ev.minutes,
         description: ev.description || '',
         htmlLink: ev.htmlLink || '',
         eventType: ev.eventType || 'default',
-        color: savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length],
-        done: savedMeta ? savedMeta.done : false,
+        color,
+        done: isDone,
       };
     });
+    persistTaskMeta();
 
     state.tasks = syncedTasks;
     saveCachedTasksForDate(state.selectedDate, syncedTasks);
@@ -2940,7 +3014,7 @@ function bindEvents() {
       if (!target) return;
       try {
         await gcal.updateEvent(target.gcalEventId, {
-          title,
+          title: formatGcalSummary(title, target.done),
           dateStr: state.selectedDate,
           startTime,
           endTime,
