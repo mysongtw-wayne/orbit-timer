@@ -149,13 +149,25 @@
               <div class="schedule-clock-wrap">
                 <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="14 14 192 192" role="img" aria-label="12 小時制任務時段時鐘"></svg>
               </div>
-              <button type="button" class="schedule-note-box" id="scheduleNoteBtn" title="點擊編輯任務內容與備註">
-                <span class="schedule-note-box__text" id="scheduleNoteText">點擊新增任務內容或備註…</span>
-                <svg class="schedule-note-box__icon icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </button>
+              <div class="schedule-note-collapsible" id="scheduleNoteBox">
+                <button type="button" class="schedule-note-toggle" id="scheduleNoteToggleBtn" aria-expanded="false" aria-controls="scheduleNoteBody">
+                  <span class="schedule-note-toggle__label" id="scheduleNoteToggleLabel">任務內容</span>
+                  <svg class="schedule-note-toggle__chevron icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <div class="schedule-note-body" id="scheduleNoteBody" hidden>
+                  <div class="schedule-note-box" id="scheduleNoteBtn">
+                    <span class="schedule-note-box__text" id="scheduleNoteText">點擊右側鉛筆新增任務內容或備註…</span>
+                    <button type="button" class="schedule-note-edit-btn" id="scheduleNoteEditBtn" title="編輯任務內容與備註" aria-label="編輯任務內容與備註">
+                      <svg class="schedule-note-box__icon icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
               <a class="schedule-external-link" id="scheduleExternalLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
                 <span>如要編輯請前往</span>
                 <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

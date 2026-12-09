@@ -88,6 +88,8 @@ const state = {
   selectedScheduleSlotMin: null,
   scheduleSelectionPinned: false,
   scheduleEditing: false,
+  noteExpanded: false,
+  noteExpandedTaskId: null,
   hoveredTaskId: null,
   hideDone: false,
   soundEnabled: true,
@@ -235,7 +237,11 @@ const dom = {
   scheduleDetailTimeBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleDetailTimeBtn')),
   scheduleDetailTime: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailTime')),
   scheduleDetailRemaining: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailRemaining')),
-  scheduleNoteBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteBtn')),
+  scheduleNoteBox: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteBox')),
+  scheduleNoteToggleBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteToggleBtn')),
+  scheduleNoteBody: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteBody')),
+  scheduleNoteBtn: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteBtn')),
+  scheduleNoteEditBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteEditBtn')),
   scheduleNoteText: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteText')),
   scheduleExternalLink: /** @type {HTMLAnchorElement} */ (document.getElementById('scheduleExternalLink')),
   scheduleInlineForm: /** @type {HTMLFormElement} */ (document.getElementById('scheduleInlineForm')),
@@ -2093,8 +2099,28 @@ function updateScheduleRemainingText(task, now = new Date()) {
     el.append(labelLine, timeLine);
     el.classList.add('is-upcoming');
   } else {
-    renderLines('已結束', `逾時 ${formatCountdownHuman(nowMs - endDate.getTime())}`);
+    el.innerHTML = '';
+    const timeLine = document.createElement('span');
+    timeLine.className = 'schedule-remaining__time';
+    timeLine.textContent = `逾時 ${formatCountdownHuman(nowMs - endDate.getTime())}`;
+    el.appendChild(timeLine);
     el.classList.add('is-ended');
+  }
+}
+
+/**
+ * 同步任務內容收合區塊的展開／收合狀態
+ */
+function syncScheduleNoteCollapsedState() {
+  const expanded = Boolean(state.noteExpanded);
+  if (dom.scheduleNoteBox) {
+    dom.scheduleNoteBox.classList.toggle('is-expanded', expanded);
+  }
+  if (dom.scheduleNoteToggleBtn) {
+    dom.scheduleNoteToggleBtn.setAttribute('aria-expanded', String(expanded));
+  }
+  if (dom.scheduleNoteBody) {
+    dom.scheduleNoteBody.hidden = !expanded;
   }
 }
 
@@ -2285,7 +2311,9 @@ function renderScheduleDetail(task) {
         : '尚未安排';
       dom.scheduleDetailTitleBtn.disabled = true;
       dom.scheduleDetailTimeBtn.hidden = true;
-      dom.scheduleNoteBtn.hidden = true;
+      if (dom.scheduleNoteBox) dom.scheduleNoteBox.hidden = true;
+      state.noteExpanded = false;
+      state.noteExpandedTaskId = null;
       if (dom.scheduleExternalLink) dom.scheduleExternalLink.hidden = true;
       dom.scheduleDetailActions.hidden = true;
 
@@ -2318,7 +2346,12 @@ function renderScheduleDetail(task) {
   dom.scheduleDetailContent.hidden = false;
   dom.scheduleDetailTitleBtn.disabled = false;
   dom.scheduleDetailTimeBtn.hidden = false;
-  dom.scheduleNoteBtn.hidden = false;
+  if (dom.scheduleNoteBox) dom.scheduleNoteBox.hidden = false;
+  if (state.noteExpandedTaskId !== task.id) {
+    state.noteExpanded = false;
+    state.noteExpandedTaskId = task.id;
+  }
+  syncScheduleNoteCollapsedState();
   if (!state.scheduleEditing) {
     dom.scheduleDetailActions.hidden = false;
   }
@@ -2356,7 +2389,7 @@ function renderScheduleDetail(task) {
     dom.scheduleNoteText.textContent = cleanedDesc || desc;
     dom.scheduleNoteBtn.classList.remove('is-empty');
   } else {
-    dom.scheduleNoteText.textContent = '點擊新增任務內容或備註…';
+    dom.scheduleNoteText.textContent = '點擊右側鉛筆新增任務內容或備註…';
     dom.scheduleNoteBtn.classList.add('is-empty');
   }
 
@@ -3636,10 +3669,21 @@ function bindEvents() {
     }
   });
 
-  // 一日行程詳情卡：點擊標題／時間／內容皆可展開內嵌編輯
+  // 一日行程詳情卡：點擊標題／時間可展開內嵌編輯；任務內容預設收合，點一下展開／收合，點鉛筆編輯
   dom.scheduleDetailTitleBtn.addEventListener('click', () => enterScheduleInlineEdit('title'));
   dom.scheduleDetailTimeBtn.addEventListener('click', () => enterScheduleInlineEdit('time'));
-  dom.scheduleNoteBtn.addEventListener('click', () => enterScheduleInlineEdit('desc'));
+  if (dom.scheduleNoteToggleBtn) {
+    dom.scheduleNoteToggleBtn.addEventListener('click', () => {
+      state.noteExpanded = !state.noteExpanded;
+      syncScheduleNoteCollapsedState();
+    });
+  }
+  if (dom.scheduleNoteEditBtn) {
+    dom.scheduleNoteEditBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      enterScheduleInlineEdit('desc');
+    });
+  }
   dom.scheduleInlineCancelBtn.addEventListener('click', exitScheduleInlineEdit);
   dom.scheduleInlineForm.addEventListener('submit', (e) => {
     e.preventDefault();
