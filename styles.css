@@ -2171,22 +2171,25 @@ body {
 .schedule-date-nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
   width: 100%;
+  container-type: inline-size;
 }
 
 .schedule-date-nav__btn {
   appearance: none;
   width: 100%;
-  height: 32px;
-  padding: 0 4px;
+  height: clamp(34px, 10cqi, 46px);
+  padding: 0 1px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: clamp(0.72rem, 5.2cqi, 1.35rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -2610,7 +2613,8 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
@@ -2644,15 +2648,17 @@ body {
 /* 檢視其他時段時顯示的「回到現在」狀態列 */
 .schedule-pin-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 8px;
-  padding: 6px 10px 6px 12px;
-  border-radius: var(--radius-pill);
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent-start) 35%, transparent);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -2673,12 +2679,14 @@ body {
   background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
   color: #ffffff;
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
-  padding: 4px 11px;
+  font-size: 1.68rem;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 10px 22px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3);
   transition: filter 0.15s ease, transform 0.12s ease;
 }
 
@@ -2856,13 +2864,14 @@ body {
 .schedule-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
+  gap: 6px;
+  padding: 6px 18px;
   border-radius: var(--radius-pill);
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 1.68rem;
+  font-weight: 800;
+  line-height: 1.15;
   background: var(--surface-strong);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   color: var(--text-secondary);
 }
 
@@ -2903,7 +2912,7 @@ body {
 
 .schedule-detail-title {
   margin: 0;
-  font-size: 1.32rem;
+  font-size: 1.58rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -2937,8 +2946,9 @@ body {
 .schedule-detail-time {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 1.72rem;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--text-secondary);
 }
 
@@ -2947,29 +2957,29 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 1.32rem;
+  font-size: 1.72rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.22;
+  line-height: 1.2;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .schedule-remaining__status {
-  font-size: 0.78rem;
+  font-size: 0.92rem;
   font-weight: 600;
   opacity: 0.88;
 }
 
 .schedule-remaining__label {
-  font-size: 0.78rem;
+  font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   opacity: 0.9;
 }
 
 .schedule-remaining__time {
-  font-size: 1.44rem;
+  font-size: 1.72rem;
   font-weight: 800;
   line-height: 1.15;
 }
@@ -3037,14 +3047,15 @@ body {
 .schedule-note-box {
   appearance: none;
   width: 100%;
-  margin-top: 4px;
-  padding: 9px 11px;
+  margin-top: 6px;
+  padding: 12px 14px;
   border-radius: var(--radius-sm);
   border: 1px dashed var(--border-strong);
   background: color-mix(in srgb, var(--surface-strong) 55%, transparent);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 1.64rem;
+  line-height: 1.38;
   line-height: 1.48;
   text-align: left;
   cursor: pointer;
@@ -3067,7 +3078,7 @@ body {
   min-width: 0;
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 84px;
+  max-height: 180px;
   overflow-y: auto;
 }
 
@@ -3166,8 +3177,11 @@ body {
 }
 
 .schedule-detail-actions .ctrl-btn {
-  padding: 7px 14px;
-  font-size: 0.82rem;
+  width: 100%;
+  padding: 16px 24px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  border-radius: var(--radius-md);
 }
 
 /* 空狀態 */
@@ -3438,9 +3452,6 @@ body {
   }
 
   .schedule-date-nav__btn {
-    height: 26px;
-    font-size: 0.64rem;
-    padding: 0 2px;
     border-radius: 7px;
   }
 
@@ -3450,21 +3461,27 @@ body {
   }
 
   .schedule-detail-content {
-    gap: 5px;
+    gap: 6px;
+  }
+
+  .schedule-badge,
+  .schedule-pin-bar__btn {
+    font-size: 1.35rem;
+    padding: 6px 14px;
   }
 
   .schedule-detail-title {
-    font-size: 1.06rem;
+    font-size: 1.28rem;
   }
 
   .schedule-detail-remaining,
   .schedule-remaining__time {
-    font-size: 1.18rem;
+    font-size: 1.42rem;
   }
 
   .schedule-remaining__status,
   .schedule-remaining__label {
-    font-size: 0.72rem;
+    font-size: 0.84rem;
   }
 
   .schedule-clock-wrap {
@@ -3474,25 +3491,28 @@ body {
   }
 
   .schedule-detail-time {
-    font-size: 0.76rem;
+    font-size: 1.36rem;
+    line-height: 1.25;
   }
 
   .schedule-note-box {
-    padding: 6px 8px;
-    font-size: 0.74rem;
+    padding: 10px 10px;
+    font-size: 1.36rem;
+    line-height: 1.35;
   }
 
   .schedule-note-box__text {
-    max-height: 54px;
+    max-height: none;
   }
 
   .schedule-detail-actions {
-    padding-top: 8px;
+    padding-top: 10px;
   }
 
   .schedule-detail-actions .ctrl-btn {
-    padding: 6px 12px;
-    font-size: 0.76rem;
+    width: 100%;
+    padding: 13px 16px;
+    font-size: 1.28rem;
   }
 }
 
