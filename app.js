@@ -1806,8 +1806,9 @@ function renderScheduleDetailClock(task) {
       fullCircle.setAttribute('cy', String(cy));
       fullCircle.setAttribute('r', String(sectorR));
       fullCircle.setAttribute('fill', task.color);
-      fullCircle.setAttribute('fill-opacity', '0.18');
+      fullCircle.setAttribute('fill-opacity', '0.12');
       fullCircle.setAttribute('stroke', task.color);
+      fullCircle.setAttribute('stroke-opacity', '0.18');
       fullCircle.setAttribute('stroke-width', '2.2');
       svg.appendChild(fullCircle);
     } else {
@@ -1825,8 +1826,9 @@ function renderScheduleDetailClock(task) {
       sector.setAttribute('class', 'schedule-clock__sector');
       sector.setAttribute('d', d);
       sector.setAttribute('fill', task.color);
-      sector.setAttribute('fill-opacity', '0.18');
+      sector.setAttribute('fill-opacity', '0.12');
       sector.setAttribute('stroke', task.color);
+      sector.setAttribute('stroke-opacity', '0.18');
       sector.setAttribute('stroke-width', '2.2');
       sector.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(sector);
@@ -2368,27 +2370,9 @@ function renderScheduleDetail(task) {
     }
   }
 
-  // 狀態標籤（白天／晚上改由鬧鐘中央太陽／月亮圖示呈現）
+  // 狀態標籤已移除（不顯示「進行中」／「已逾時」徽章）
   dom.scheduleDetailBadges.innerHTML = '';
-
-  const ongoing = isTaskOngoing(task);
-  const overdue = isTaskOverdue(task);
-
-  if (task.done) {
-    // 標題前方已標註「已完成」，頂部不再重複顯示已完成徽章
-  } else if (ongoing) {
-    const liveBadge = document.createElement('span');
-    liveBadge.className = 'schedule-badge schedule-badge--ongoing';
-    liveBadge.textContent = '進行中';
-    dom.scheduleDetailBadges.appendChild(liveBadge);
-  } else if (overdue) {
-    const overBadge = document.createElement('span');
-    overBadge.className = 'schedule-badge schedule-badge--overdue';
-    overBadge.textContent = '已逾時';
-    dom.scheduleDetailBadges.appendChild(overBadge);
-  }
-
-  dom.scheduleDetailBadges.hidden = dom.scheduleDetailBadges.children.length === 0;
+  dom.scheduleDetailBadges.hidden = true;
 
   dom.scheduleToggleDoneBtn.textContent = task.done ? '取消完成' : '標記完成';
 }
