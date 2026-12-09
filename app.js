@@ -2642,36 +2642,100 @@ async function saveQuickTimeDialog() {
 }
 
 /**
- * 為時間條色塊綁定「點兩下（雙擊）檢視／再點兩下回到現在」與「長按（500ms）調整時間」，單擊不切換避免誤觸
+ * 為時間條色塊綁定三種互動：
+ * - 點一下（單擊）：右側任務框顯示該任務詳情（若已鎖定在該任務，再點一下回到現在）
+ * - 點兩下（雙擊）：開啟「調整任務時間」輸入視窗
+ * - 長按（500ms）＋ 上下拖曳：直接拖動平移任務時間（15 分鐘對齊）並同步至 Google 行事曆
  * @param {HTMLElement} blockEl
  * @param {OrbitTask} task
  */
 function attachScheduleBlockPressHandlers(blockEl, task) {
   /** @type {number | null} */
   let pressTimer = null;
+  /** @type {number | null} */
+  let singleTapTimer = null;
   let startX = 0;
   let startY = 0;
+  let activePointerId = -1;
   let pointerActive = false;
-  let longPressTriggered = false;
+  let isDragging = false;
   let moved = false;
   let lastTapAt = 0;
   let lastTapX = 0;
   let lastTapY = 0;
 
-  const clearPress = () => {
+  // 拖曳狀態暫存
+  let origStartMin = 0;
+  let durationMin = 30;
+  let origStartTime = '';
+  let origEndTime = '';
+  let previewStartMin = 0;
+  /** @type {HTMLSpanElement | null} */
+  let dragBadge = null;
+
+  const clearPressTimer = () => {
     if (pressTimer !== null) {
       window.clearTimeout(pressTimer);
       pressTimer = null;
     }
-    blockEl.classList.remove('is-pressing');
-    pointerActive = false;
+  };
+
+  const cleanupDragVisual = () => {
+    blockEl.classList.remove('is-dragging', 'is-pressing');
+    if (dragBadge) {
+      dragBadge.remove();
+      dragBadge = null;
+    }
+  };
+
+  const finishDragAndSync = async () => {
+    const newStartTime = minutesToTimeStr(previewStartMin);
+    const newEndTime = minutesToTimeStr(previewStartMin + durationMin);
+    cleanupDragVisual();
+
+    if (newStartTime === origStartTime && newEndTime === origEndTime) {
+      renderScheduleView();
+      return;
+    }
+
+    task.startTime = newStartTime;
+    task.endTime = newEndTime;
+    saveCachedTasksForDate(state.selectedDate, state.tasks);
+    renderTasks();
+    updateClockDisplay();
+
+    const isConnected = Boolean(gcal?.isConnected());
+    const isDemoTask = task.id.startsWith('demo-');
+    if (isConnected && task.gcalEventId && !isDemoTask) {
+      try {
+        await gcal.updateEvent(task.gcalEventId, {
+          title: formatGcalSummary(task.title, task.done),
+          dateStr: state.selectedDate,
+          startTime: newStartTime,
+          endTime: newEndTime,
+          description: task.description || '',
+        });
+        showToast(`已拖曳並同步「${task.title}」至 ${newStartTime}–${newEndTime}`);
+      } catch (/** @type {any} */ err) {
+        // 同步失敗時還原回原時段
+        task.startTime = origStartTime;
+        task.endTime = origEndTime;
+        saveCachedTasksForDate(state.selectedDate, state.tasks);
+        renderTasks();
+        updateClockDisplay();
+        showToast(`同步 Google 行事曆失敗：${err?.message || '未知錯誤'}`);
+      }
+    } else {
+      showToast(`已調整「${task.title}」至 ${newStartTime}–${newEndTime}`);
+    }
   };
 
   blockEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.stopPropagation();
     pointerActive = true;
-    longPressTriggered = false;
+    activePointerId = e.pointerId;
+    isDragging = false;
     moved = false;
     startX = e.clientX;
     startY = e.clientY;
@@ -2680,60 +2744,142 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
     pressTimer = window.setTimeout(() => {
       pressTimer = null;
       if (!pointerActive || moved) return;
-      longPressTriggered = true;
+
+      const sMin = parseTimeToMinutes(task.startTime);
+      const eMin = parseTimeToMinutes(task.endTime);
+      if (sMin === null || eMin === null) return;
+
+      isDragging = true;
+      origStartMin = sMin;
+      durationMin = eMin > sMin ? eMin - sMin : 1440 - sMin + eMin;
+      origStartTime = task.startTime;
+      origEndTime = task.endTime;
+      previewStartMin = origStartMin;
+
       blockEl.classList.remove('is-pressing');
+      blockEl.classList.add('is-dragging');
+      try {
+        blockEl.setPointerCapture(activePointerId);
+      } catch {
+        // 忽略不支援 capture 的裝置
+      }
+      if (typeof navigator.vibrate === 'function') {
+        navigator.vibrate(15);
+      }
+
+      dragBadge = document.createElement('span');
+      dragBadge.className = 'schedule-block__drag-badge';
+      dragBadge.textContent = `${origStartTime} – ${origEndTime}`;
+      blockEl.appendChild(dragBadge);
+    }, LONG_PRESS_MS);
+  });
+
+  blockEl.addEventListener('pointermove', (e) => {
+    if (!pointerActive || e.pointerId !== activePointerId) return;
+
+    if (isDragging) {
+      e.preventDefault();
+      const barRect = dom.scheduleBar.getBoundingClientRect();
+      if (barRect.height <= 0) return;
+
+      const deltaY = e.clientY - startY;
+      const rawDeltaMin = (deltaY / barRect.height) * SCHEDULE_SPAN_MIN;
+      const snappedDelta = Math.round(rawDeltaMin / 15) * 15;
+      const maxStart = Math.max(SCHEDULE_START_MIN, SCHEDULE_END_MIN - durationMin);
+      const clampedStart = Math.max(
+        SCHEDULE_START_MIN,
+        Math.min(maxStart, origStartMin + snappedDelta)
+      );
+
+      if (clampedStart !== previewStartMin) {
+        previewStartMin = clampedStart;
+        const topPct = ((previewStartMin - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+        blockEl.style.top = `calc(${topPct}% + 1px)`;
+        if (dragBadge) {
+          dragBadge.textContent = `${minutesToTimeStr(previewStartMin)} – ${minutesToTimeStr(previewStartMin + durationMin)}`;
+        }
+      }
+      return;
+    }
+
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
+      moved = true;
+      clearPressTimer();
+      blockEl.classList.remove('is-pressing');
+      pointerActive = false;
+    }
+  });
+
+  blockEl.addEventListener('pointerup', (e) => {
+    if (!pointerActive || e.pointerId !== activePointerId) return;
+    e.stopPropagation();
+    clearPressTimer();
+    pointerActive = false;
+
+    if (isDragging) {
+      isDragging = false;
+      try {
+        blockEl.releasePointerCapture(activePointerId);
+      } catch {
+        // 忽略
+      }
+      finishDragAndSync();
+      return;
+    }
+
+    blockEl.classList.remove('is-pressing');
+    if (moved) return;
+
+    const nowMs = Date.now();
+    const isDoubleTap =
+      nowMs - lastTapAt <= 280 &&
+      Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) <= 24;
+
+    if (isDoubleTap) {
+      // 點兩下：取消待觸發的單擊，直接開啟「調整任務時間」輸入視窗
+      lastTapAt = 0;
+      if (singleTapTimer !== null) {
+        window.clearTimeout(singleTapTimer);
+        singleTapTimer = null;
+      }
       exitScheduleInlineEdit();
       state.selectedScheduleTaskId = task.id;
       state.selectedScheduleSlotMin = null;
       state.scheduleSelectionPinned = !isTaskInCurrentTimeWindow(task);
       renderScheduleView();
       openQuickTimeDialog(task);
-    }, LONG_PRESS_MS);
-  });
-
-  blockEl.addEventListener('pointermove', (e) => {
-    if (!pointerActive) return;
-    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
-      moved = true;
-      clearPress();
-    }
-  });
-
-  blockEl.addEventListener('pointerup', (e) => {
-    if (!pointerActive) return;
-    e.stopPropagation();
-    const isTap = !longPressTriggered && !moved;
-    clearPress();
-    if (!isTap) return;
-
-    const nowMs = Date.now();
-    const isDoubleTap =
-      nowMs - lastTapAt <= 360 &&
-      Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) <= 22;
-
-    if (isDoubleTap) {
-      lastTapAt = 0;
-      exitScheduleInlineEdit();
-      // 若目前已經雙擊鎖定在此任務上，再點兩下即回到預設「現在時間」
-      if (state.scheduleSelectionPinned && state.selectedScheduleTaskId === task.id) {
-        resetScheduleToNow();
-      } else {
-        state.selectedScheduleTaskId = task.id;
-        state.selectedScheduleSlotMin = null;
-        state.scheduleSelectionPinned = !isTaskInCurrentTimeWindow(task);
-        renderScheduleView();
-      }
     } else {
+      // 點一下：短暫等待確認沒有第二下，即切換右側任務框顯示該任務（已鎖定時再點一下回到現在）
       lastTapAt = nowMs;
       lastTapX = e.clientX;
       lastTapY = e.clientY;
+      singleTapTimer = window.setTimeout(() => {
+        singleTapTimer = null;
+        exitScheduleInlineEdit();
+        if (state.scheduleSelectionPinned && state.selectedScheduleTaskId === task.id) {
+          resetScheduleToNow();
+        } else {
+          state.selectedScheduleTaskId = task.id;
+          state.selectedScheduleSlotMin = null;
+          state.scheduleSelectionPinned = !isTaskInCurrentTimeWindow(task);
+          renderScheduleView();
+        }
+      }, 280);
     }
   });
 
-  blockEl.addEventListener('pointercancel', clearPress);
-  blockEl.addEventListener('pointerleave', () => {
-    if (pointerActive) clearPress();
+  blockEl.addEventListener('pointercancel', () => {
+    clearPressTimer();
+    pointerActive = false;
+    if (isDragging) {
+      isDragging = false;
+      cleanupDragVisual();
+      renderScheduleView();
+    } else {
+      blockEl.classList.remove('is-pressing');
+    }
   });
+
   blockEl.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
@@ -2836,7 +2982,7 @@ function renderScheduleView() {
       titleEl.textContent = task.title;
     }
 
-    btn.title = '點兩下檢視詳情（再點兩下回到現在）・長按調整時間';
+    btn.title = '點一下檢視詳情・點兩下調整時間・長按上下拖曳改時間';
     btn.appendChild(titleEl);
     attachScheduleBlockPressHandlers(btn, task);
     btn.addEventListener('keydown', (e) => {
