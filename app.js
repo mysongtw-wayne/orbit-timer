@@ -2880,6 +2880,17 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
     }
   });
 
+  // iOS / iPadOS Safari 雙重防護：在按住與拖曳任務色塊期間阻止瀏覽器整頁捲動
+  blockEl.addEventListener(
+    'touchmove',
+    (e) => {
+      if (isDragging || pointerActive) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
   blockEl.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
