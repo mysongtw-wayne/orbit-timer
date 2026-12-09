@@ -134,17 +134,21 @@
               <button type="button" class="schedule-pin-bar__btn" id="scheduleBackToNowBtn">回到現在</button>
             </div>
             <div class="schedule-detail-info" id="scheduleDetailView">
-              <div class="schedule-detail-badges" id="scheduleDetailBadges"></div>
-              <button type="button" class="schedule-detail-title-btn" id="scheduleDetailTitleBtn" title="點擊編輯任務名稱">
-                <h2 class="schedule-detail-title" id="scheduleDetailTitle">任務名稱</h2>
-              </button>
-              <div class="schedule-detail-remaining" id="scheduleDetailRemaining" aria-live="off"></div>
+              <div class="schedule-title-row">
+                <div class="schedule-detail-badges" id="scheduleDetailBadges"></div>
+                <button type="button" class="schedule-detail-title-btn" id="scheduleDetailTitleBtn" title="點擊編輯任務名稱">
+                  <h2 class="schedule-detail-title" id="scheduleDetailTitle">任務名稱</h2>
+                </button>
+              </div>
+              <div class="schedule-time-row">
+                <div class="schedule-detail-remaining" id="scheduleDetailRemaining" aria-live="off"></div>
+                <button type="button" class="schedule-detail-time-btn" id="scheduleDetailTimeBtn" title="點擊編輯時間區間">
+                  <span class="schedule-detail-time" id="scheduleDetailTime">預排 30 分鐘</span>
+                </button>
+              </div>
               <div class="schedule-clock-wrap">
                 <svg class="schedule-clock-svg" id="scheduleClockSvg" viewBox="14 14 192 192" role="img" aria-label="12 小時制任務時段時鐘"></svg>
               </div>
-              <button type="button" class="schedule-detail-time-btn" id="scheduleDetailTimeBtn" title="點擊編輯時間區間">
-                <span class="schedule-detail-time" id="scheduleDetailTime">06:00 – 09:00 · 3 小時</span>
-              </button>
               <button type="button" class="schedule-note-box" id="scheduleNoteBtn" title="點擊編輯任務內容與備註">
                 <span class="schedule-note-box__text" id="scheduleNoteText">點擊新增任務內容或備註…</span>
                 <svg class="schedule-note-box__icon icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

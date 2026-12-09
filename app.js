@@ -1857,7 +1857,7 @@ function renderScheduleDetailClock(task) {
     svg.appendChild(tick);
   }
 
-  // 4. 真實時間指針（時針針頭延伸虛線指向外圈紅點、加粗時針／分針、紅色秒針）
+  // 4. 真實時間指針（時針針頭延伸虛線直接連到時鐘外框、加粗時針／分針、紅色秒針）
   const handsGroup = document.createElementNS(ns, 'g');
   handsGroup.setAttribute('id', 'alarmClockHands');
 
@@ -1867,7 +1867,7 @@ function renderScheduleDetailClock(task) {
   hourRay.setAttribute('x1', String(cx));
   hourRay.setAttribute('y1', String(cy - 46));
   hourRay.setAttribute('x2', String(cx));
-  hourRay.setAttribute('y2', String(cy - (dialR - 5)));
+  hourRay.setAttribute('y2', String(cy - dialR));
 
   const hourHand = document.createElementNS(ns, 'line');
   hourHand.setAttribute('id', 'alarmHourHand');
@@ -1965,30 +1965,11 @@ function renderScheduleDetailClock(task) {
     svg.appendChild(txt);
   }
 
-  // 7. 時鐘外框圓圈上的「現在時間」圓點
-  const nowGroup = document.createElementNS(ns, 'g');
-  nowGroup.setAttribute('id', 'scheduleClockNowDot');
-
-  const nowHalo = document.createElementNS(ns, 'circle');
-  nowHalo.setAttribute('class', 'schedule-clock__now-halo');
-  nowHalo.setAttribute('cx', '0');
-  nowHalo.setAttribute('cy', '0');
-  nowHalo.setAttribute('r', '9');
-
-  const nowDot = document.createElementNS(ns, 'circle');
-  nowDot.setAttribute('class', 'schedule-clock__now-dot');
-  nowDot.setAttribute('cx', '0');
-  nowDot.setAttribute('cy', '0');
-  nowDot.setAttribute('r', '5.2');
-
-  nowGroup.append(nowHalo, nowDot);
-  svg.appendChild(nowGroup);
-
   updateScheduleClockNowDot(new Date());
 }
 
 /**
- * 更新極簡圓形時鐘的真實時間指針（時／分／秒）與外框「現在時間」圓點
+ * 更新極簡圓形時鐘的真實時間指針（時／分／秒）與時針延伸虛線
  * @param {Date} [now=new Date()]
  */
 function updateScheduleClockNowDot(now = new Date()) {
@@ -1997,7 +1978,6 @@ function updateScheduleClockNowDot(now = new Date()) {
 
   const cx = 110;
   const cy = 110;
-  const r = 92;
   const h = now.getHours();
   const m = now.getMinutes();
   const s = now.getSeconds();
@@ -2015,14 +1995,6 @@ function updateScheduleClockNowDot(now = new Date()) {
   if (hourHand) hourHand.setAttribute('transform', `rotate(${hourDeg.toFixed(2)} ${cx} ${cy})`);
   if (minuteHand) minuteHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} ${cx} ${cy})`);
   if (secondHand) secondHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} ${cx} ${cy})`);
-
-  const dotGroup = svg.querySelector('#scheduleClockNowDot');
-  if (dotGroup) {
-    const rad = ((hourDeg - 90) * Math.PI) / 180;
-    const x = cx + r * Math.cos(rad);
-    const y = cy + r * Math.sin(rad);
-    dotGroup.setAttribute('transform', `translate(${x.toFixed(2)}, ${y.toFixed(2)})`);
-  }
 }
 
 /**
@@ -2366,8 +2338,7 @@ function renderScheduleDetail(task) {
   }
 
   dom.scheduleNoteBtn.classList.toggle('is-done', Boolean(task.done));
-  const durationLabel = formatMinutesHuman(task.minutes);
-  dom.scheduleDetailTime.textContent = `${task.startTime} – ${task.endTime} · ${durationLabel}`;
+  dom.scheduleDetailTime.textContent = `預排 ${task.minutes} 分鐘`;
   updateScheduleRemainingText(task);
 
   const desc = (task.description || '').trim();
