@@ -3353,7 +3353,7 @@ function updateWakeLockUi() {
   if (!dom.wakeLockToggleBtn || !dom.wakeLockLabel) return;
   const active = Boolean(state.keepAwake);
   dom.wakeLockToggleBtn.setAttribute('aria-pressed', String(active));
-  dom.wakeLockLabel.textContent = active ? '螢幕防休眠：開（常亮中）' : '螢幕防休眠：關';
+  dom.wakeLockLabel.textContent = active ? '螢幕防休眠：ON' : '螢幕防休眠：OFF';
 }
 
 /**
