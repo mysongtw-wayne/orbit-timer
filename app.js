@@ -1806,7 +1806,7 @@ function renderScheduleDetailClock(task) {
       fullCircle.setAttribute('cy', String(cy));
       fullCircle.setAttribute('r', String(sectorR));
       fullCircle.setAttribute('fill', task.color);
-      fullCircle.setAttribute('fill-opacity', '0.09');
+      fullCircle.setAttribute('fill-opacity', '0.18');
       fullCircle.setAttribute('stroke', task.color);
       fullCircle.setAttribute('stroke-width', '2.2');
       svg.appendChild(fullCircle);
@@ -1825,7 +1825,7 @@ function renderScheduleDetailClock(task) {
       sector.setAttribute('class', 'schedule-clock__sector');
       sector.setAttribute('d', d);
       sector.setAttribute('fill', task.color);
-      sector.setAttribute('fill-opacity', '0.09');
+      sector.setAttribute('fill-opacity', '0.18');
       sector.setAttribute('stroke', task.color);
       sector.setAttribute('stroke-width', '2.2');
       sector.setAttribute('stroke-linejoin', 'round');
@@ -2280,7 +2280,7 @@ function renderScheduleDetail(task) {
       dom.scheduleDetailBadges.hidden = true;
       dom.scheduleDetailTitle.textContent = isInspectingSlot
         ? `${minutesToTimeStr(/** @type {number} */ (state.selectedScheduleSlotMin))} 尚無安排`
-        : '本時段尚未安排';
+        : '尚未安排';
       dom.scheduleDetailTitleBtn.disabled = true;
       dom.scheduleDetailTimeBtn.hidden = true;
       dom.scheduleNoteBtn.hidden = true;

@@ -3076,7 +3076,7 @@ body {
   background: color-mix(in srgb, var(--surface-strong) 55%, transparent);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 1.23rem;
   line-height: 1.48;
   text-align: left;
   cursor: pointer;
@@ -3528,7 +3528,7 @@ body {
 
   .schedule-note-box {
     padding: 10px 10px;
-    font-size: 0.68rem;
+    font-size: 1.02rem;
     line-height: 1.42;
   }
 
