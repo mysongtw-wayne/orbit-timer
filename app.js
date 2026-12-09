@@ -1647,8 +1647,8 @@ function buildScheduleGridlines() {
         ? 'schedule-axis__label schedule-axis__label--major'
         : 'schedule-axis__label schedule-axis__label--minor';
       label.style.setProperty('--pos', `${pct}%`);
-      const displayHour = hour === 24 ? '00' : String(hour).padStart(2, '0');
-      label.textContent = `${displayHour}:00`;
+      const displayHour = hour === 24 ? '0' : String(hour);
+      label.textContent = displayHour;
       dom.scheduleAxis.appendChild(label);
     }
   }

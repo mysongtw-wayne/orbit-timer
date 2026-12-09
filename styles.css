@@ -2238,7 +2238,7 @@ body {
 
 .schedule-timeline-wrap {
   display: grid;
-  grid-template-columns: 54px 168px;
+  grid-template-columns: 26px 196px;
   gap: 12px;
   align-items: stretch;
 }
@@ -3315,7 +3315,7 @@ body {
   }
 
   .schedule-timeline-wrap {
-    grid-template-columns: 46px 136px;
+    grid-template-columns: 22px 160px;
     gap: 8px;
   }
 
@@ -3368,7 +3368,7 @@ body {
   }
 
   .schedule-timeline-wrap {
-    grid-template-columns: 46px 136px;
+    grid-template-columns: 22px 160px;
     gap: 8px;
   }
 
@@ -3488,7 +3488,7 @@ body {
   }
 
   .schedule-timeline-wrap {
-    grid-template-columns: 34px 92px;
+    grid-template-columns: 18px 108px;
     gap: 4px;
   }
 
