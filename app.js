@@ -62,8 +62,8 @@ const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_PROGRESS_RADIUS;
 const RING_DAY_RADIUS = 212;   // 外圈：白天 06:00–18:00
 const RING_NIGHT_RADIUS = 164; // 內圈：晚上 18:00–06:00
 const SCHEDULE_START_MIN = 360; // 一日行程時間軸起點：06:00
-const SCHEDULE_END_MIN = 1440;  // 一日行程時間軸終點：00:00 (24:00)
-const SCHEDULE_SPAN_MIN = SCHEDULE_END_MIN - SCHEDULE_START_MIN; // 18 小時 (1080 分鐘)
+const SCHEDULE_END_MIN = 1320;  // 一日行程時間軸終點：22:00（22:00–06:00 為睡眠時間）
+const SCHEDULE_SPAN_MIN = SCHEDULE_END_MIN - SCHEDULE_START_MIN; // 16 小時 (960 分鐘)
 
 const PALETTE = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
 
@@ -1633,29 +1633,28 @@ function formatMinutesHuman(totalMinutes) {
 }
 
 /**
- * 建立垂直時間軸的每小時數字（06:00–00:00，6/12/18/00 較大）與整點輔助格線
+ * 建立垂直時間軸的每小時數字（06:00–22:00，6/12/18/22 較大）與整點輔助格線
  */
 function buildScheduleGridlines() {
   if (dom.scheduleAxis) {
     dom.scheduleAxis.innerHTML = '';
-    for (let hour = 6; hour <= 24; hour++) {
+    for (let hour = 6; hour <= 22; hour++) {
       const mins = hour * 60;
       const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
-      const isMajor = hour === 6 || hour === 12 || hour === 18 || hour === 24;
+      const isMajor = hour === 6 || hour === 12 || hour === 18 || hour === 22;
       const label = document.createElement('span');
       label.className = isMajor
         ? 'schedule-axis__label schedule-axis__label--major'
         : 'schedule-axis__label schedule-axis__label--minor';
       label.style.setProperty('--pos', `${pct}%`);
-      const displayHour = hour === 24 ? '0' : String(hour);
-      label.textContent = displayHour;
+      label.textContent = String(hour);
       dom.scheduleAxis.appendChild(label);
     }
   }
 
   if (!dom.scheduleGridlines) return;
   dom.scheduleGridlines.innerHTML = '';
-  for (let hour = 7; hour <= 23; hour++) {
+  for (let hour = 7; hour <= 21; hour++) {
     const mins = hour * 60;
     const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
     const line = document.createElement('div');
@@ -1785,57 +1784,142 @@ function renderScheduleDetailClock(task) {
   ring.setAttribute('r', String(dialR));
   svg.appendChild(ring);
 
-  // 2. 任務起訖扇形區塊（空檔狀態不繪製扇形）
-  const rawStart = task ? parseTimeToMinutes(task.startTime) : null;
-  const rawEnd = task ? parseTimeToMinutes(task.endTime) : null;
-
+  // 2. 繪製當日所有排定任務（06:00–22:00）的扇形色塊：
+  //    - 目前任務：正常深淺（fill 0.12 / stroke 0.18）
+  //    - 其他任務：淺一半（fill 0.06 / stroke 0.09）
+  //    - 白天（< 18:00）：白天任務畫外圈、晚上（18:00–22:00）畫內圈
+  //    - 晚上（>= 18:00）：不顯示白天任務，只顯示晚上任務並用完整外圈半徑
   /** @type {Set<number>} */
   const activeHours = new Set();
 
-  if (task && rawStart !== null && rawEnd !== null) {
-    const endAdjusted = rawEnd <= rawStart ? rawEnd + 1440 : rawEnd;
-    const durMin = Math.max(1, endAdjusted - rawStart);
-    const startDeg = ((rawStart % 720) / 720) * 360;
+  if (task) {
+    const rawStart = parseTimeToMinutes(task.startTime);
+    const rawEnd = parseTimeToMinutes(task.endTime);
+    if (rawStart !== null && rawEnd !== null) {
+      const endAdjusted = rawEnd <= rawStart ? rawEnd + 1440 : rawEnd;
+      const startH12 = Math.floor(rawStart / 60) % 12 || 12;
+      const endH12 = Math.floor((endAdjusted % 1440) / 60) % 12 || 12;
+      activeHours.add(startH12);
+      activeHours.add(endH12);
+    }
+  }
+
+  const isEveningNow = new Date().getHours() >= 18;
+  const DAY_END_MIN = 1080; // 18:00
+  const outerSectorR = dialR - 1;
+  const innerSectorR = Math.round(dialR * 0.56);
+
+  /**
+   * @typedef {{
+   *   segStart: number,
+   *   segEnd: number,
+   *   radius: number,
+   *   color: string,
+   *   isFocused: boolean,
+   *   isInner: boolean
+   * }} ClockSectorSeg
+   */
+
+  /** @type {ClockSectorSeg[]} */
+  const sectorSegments = [];
+
+  for (const t of state.tasks) {
+    const s = parseTimeToMinutes(t.startTime);
+    const e = parseTimeToMinutes(t.endTime);
+    if (s === null || e === null) continue;
+
+    const eAdj = e <= s ? (e === 0 ? 1440 : e + 1440) : e;
+    const cStart = Math.max(s, SCHEDULE_START_MIN);
+    const cEnd = Math.min(eAdj, SCHEDULE_END_MIN);
+    if (cEnd <= cStart) continue;
+
+    const isFocused = Boolean(task && t.id === task.id);
+
+    if (isEveningNow) {
+      // 晚上 18:00 起：不顯示 18:00 前的白天扇形，只顯示晚上並使用完整半徑
+      if (cEnd > DAY_END_MIN) {
+        sectorSegments.push({
+          segStart: Math.max(cStart, DAY_END_MIN),
+          segEnd: cEnd,
+          radius: outerSectorR,
+          color: t.color,
+          isFocused,
+          isInner: false,
+        });
+      }
+    } else {
+      // 白天（18:00 前）：白天畫外圈、晚上（18:00–22:00）畫內圈避免重疊
+      if (cStart < DAY_END_MIN) {
+        sectorSegments.push({
+          segStart: cStart,
+          segEnd: Math.min(cEnd, DAY_END_MIN),
+          radius: outerSectorR,
+          color: t.color,
+          isFocused,
+          isInner: false,
+        });
+      }
+      if (cEnd > DAY_END_MIN) {
+        sectorSegments.push({
+          segStart: Math.max(cStart, DAY_END_MIN),
+          segEnd: cEnd,
+          radius: innerSectorR,
+          color: t.color,
+          isFocused,
+          isInner: true,
+        });
+      }
+    }
+  }
+
+  // 繪製順序：外圈非焦點 → 外圈焦點 → 內圈非焦點 → 內圈焦點
+  sectorSegments.sort((a, b) => {
+    const layerA = (a.isInner ? 2 : 0) + (a.isFocused ? 1 : 0);
+    const layerB = (b.isInner ? 2 : 0) + (b.isFocused ? 1 : 0);
+    return layerA - layerB;
+  });
+
+  for (const seg of sectorSegments) {
+    const durMin = Math.max(1, seg.segEnd - seg.segStart);
+    const startDeg = ((seg.segStart % 720) / 720) * 360;
     const sweepDeg = Math.min(durMin, 720) * 0.5;
     const endDeg = startDeg + sweepDeg;
 
-    const startH12 = Math.floor(rawStart / 60) % 12 || 12;
-    const endH12 = Math.floor((endAdjusted % 1440) / 60) % 12 || 12;
-    activeHours.add(startH12);
-    activeHours.add(endH12);
+    const fillOpacity = seg.isFocused ? '0.12' : '0.06';
+    const strokeOpacity = seg.isFocused ? '0.18' : '0.09';
+    const strokeWidth = seg.isFocused ? '2.2' : '1.4';
 
-    const sectorR = dialR - 1;
     if (sweepDeg >= 359.5) {
       const fullCircle = document.createElementNS(ns, 'circle');
       fullCircle.setAttribute('class', 'schedule-clock__sector');
       fullCircle.setAttribute('cx', String(cx));
       fullCircle.setAttribute('cy', String(cy));
-      fullCircle.setAttribute('r', String(sectorR));
-      fullCircle.setAttribute('fill', task.color);
-      fullCircle.setAttribute('fill-opacity', '0.12');
-      fullCircle.setAttribute('stroke', task.color);
-      fullCircle.setAttribute('stroke-opacity', '0.18');
-      fullCircle.setAttribute('stroke-width', '2.2');
+      fullCircle.setAttribute('r', String(seg.radius));
+      fullCircle.setAttribute('fill', seg.color);
+      fullCircle.setAttribute('fill-opacity', fillOpacity);
+      fullCircle.setAttribute('stroke', seg.color);
+      fullCircle.setAttribute('stroke-opacity', strokeOpacity);
+      fullCircle.setAttribute('stroke-width', strokeWidth);
       svg.appendChild(fullCircle);
     } else {
-      const p1 = pt(sectorR, startDeg);
-      const p2 = pt(sectorR, endDeg);
+      const p1 = pt(seg.radius, startDeg);
+      const p2 = pt(seg.radius, endDeg);
       const largeArc = sweepDeg > 180 ? 1 : 0;
       const d = [
         `M ${cx} ${cy}`,
         `L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
-        `A ${sectorR} ${sectorR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+        `A ${seg.radius} ${seg.radius} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
         'Z',
       ].join(' ');
 
       const sector = document.createElementNS(ns, 'path');
       sector.setAttribute('class', 'schedule-clock__sector');
       sector.setAttribute('d', d);
-      sector.setAttribute('fill', task.color);
-      sector.setAttribute('fill-opacity', '0.12');
-      sector.setAttribute('stroke', task.color);
-      sector.setAttribute('stroke-opacity', '0.18');
-      sector.setAttribute('stroke-width', '2.2');
+      sector.setAttribute('fill', seg.color);
+      sector.setAttribute('fill-opacity', fillOpacity);
+      sector.setAttribute('stroke', seg.color);
+      sector.setAttribute('stroke-opacity', strokeOpacity);
+      sector.setAttribute('stroke-width', strokeWidth);
       sector.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(sector);
     }
@@ -2373,7 +2457,12 @@ function renderScheduleDetail(task) {
   }
 
   dom.scheduleNoteBtn.classList.toggle('is-done', Boolean(task.done));
-  dom.scheduleDetailTime.textContent = `預排 ${task.minutes} 分鐘`;
+  const plannedHrs = Math.floor(task.minutes / 60);
+  const plannedRemMins = task.minutes % 60;
+  const plannedText = plannedHrs > 0
+    ? (plannedRemMins > 0 ? `${plannedHrs} 小時 ${plannedRemMins} 分` : `${plannedHrs} 小時`)
+    : `${plannedRemMins} 分`;
+  dom.scheduleDetailTime.textContent = `預排 ${plannedText}`;
   updateScheduleRemainingText(task);
 
   const desc = (task.description || '').trim();
