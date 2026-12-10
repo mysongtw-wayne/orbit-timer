@@ -2913,7 +2913,7 @@ body {
 
 .schedule-detail-title {
   margin: 0;
-  font-size: 1.58rem;
+  font-size: 2.58rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -2994,14 +2994,14 @@ body {
 }
 
 .schedule-remaining__label {
-  font-size: 0.92rem;
+  font-size: 1.38rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   opacity: 0.9;
 }
 
 .schedule-remaining__time {
-  font-size: 1.72rem;
+  font-size: 2.58rem;
   font-weight: 800;
   line-height: 1.15;
 }
@@ -3566,12 +3566,12 @@ body {
   }
 
   .schedule-detail-title {
-    font-size: 1.28rem;
+    font-size: 2.13rem;
   }
 
   .schedule-detail-remaining,
   .schedule-remaining__time {
-    font-size: 1.42rem;
+    font-size: 2.13rem;
   }
 
   .schedule-detail-remaining.is-ended .schedule-remaining__time {
@@ -3580,7 +3580,7 @@ body {
 
   .schedule-remaining__status,
   .schedule-remaining__label {
-    font-size: 0.84rem;
+    font-size: 1.26rem;
   }
 
   .schedule-clock-wrap {
