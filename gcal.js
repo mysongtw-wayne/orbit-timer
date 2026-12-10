@@ -12,8 +12,10 @@ const GCAL_STORAGE = {
   wasConnected: 'orbit-gcal-was-connected',
 };
 
-const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar';
+const GCAL_API_ROOT = 'https://www.googleapis.com/calendar/v3';
+const GCAL_API_BASE = `${GCAL_API_ROOT}/calendars/primary/events`;
+const GCAL_DONE_CALENDAR_NAME = '已完成';
 
 /**
  * @typedef {Object} GCalEventPayload
@@ -36,6 +38,8 @@ const GCAL_API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/
  * @property {string} htmlLink
  * @property {string} eventType
  * @property {string | null} gcalColorId
+ * @property {string} calendarId
+ * @property {boolean} isFromDoneCalendar
  */
 
 class GoogleCalendarSync {
@@ -50,6 +54,8 @@ class GoogleCalendarSync {
     this.gisLoaded = false;
     /** @type {Promise<boolean> | null} */
     this.refreshPromise = null;
+    /** @type {string | null} */
+    this.doneCalendarId = null;
 
     this.consumeRedirectHash();
     this.restoreToken();
@@ -371,6 +377,7 @@ class GoogleCalendarSync {
       }
     }
     this.clearToken(true);
+    this.doneCalendarId = null;
   }
 
   /**
@@ -406,11 +413,64 @@ class GoogleCalendarSync {
   }
 
   /**
-   * 取得指定日期的所有具時間區間的行程
-   * @param {string} dateStr - YYYY-MM-DD
+   * 取得（或自動建立）名為「已完成」的 Google 日曆 ID
+   * @param {boolean} [createIfMissing=true]
+   * @returns {Promise<string | null>}
+   */
+  async getOrCreateDoneCalendarId(createIfMissing = true) {
+    if (this.doneCalendarId) return this.doneCalendarId;
+    const listData = await this.apiRequest(
+      `${GCAL_API_ROOT}/users/me/calendarList?minAccessRole=writer`
+    );
+    const items = Array.isArray(listData?.items) ? listData.items : [];
+    const found = items.find(
+      (/** @type {any} */ cal) => (cal?.summary || '').trim() === GCAL_DONE_CALENDAR_NAME
+    );
+    if (found?.id) {
+      this.doneCalendarId = found.id;
+      return found.id;
+    }
+    if (!createIfMissing) return null;
+
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const created = await this.apiRequest(`${GCAL_API_ROOT}/calendars`, {
+      method: 'POST',
+      body: JSON.stringify({
+        summary: GCAL_DONE_CALENDAR_NAME,
+        timeZone,
+      }),
+    });
+    if (created?.id) {
+      this.doneCalendarId = created.id;
+      return created.id;
+    }
+    throw new Error('無法建立「已完成」日曆');
+  }
+
+  /**
+   * 將既有活動從來源日曆移動到目標日曆
+   * @param {string} eventId
+   * @param {string} sourceCalendarId
+   * @param {string} destCalendarId
+   * @returns {Promise<string>}
+   */
+  async moveEventToCalendar(eventId, sourceCalendarId, destCalendarId) {
+    if (sourceCalendarId === destCalendarId) return eventId;
+    const url =
+      `${GCAL_API_ROOT}/calendars/${encodeURIComponent(sourceCalendarId)}` +
+      `/events/${encodeURIComponent(eventId)}/move?destination=${encodeURIComponent(destCalendarId)}`;
+    const moved = await this.apiRequest(url, { method: 'POST' });
+    return moved?.id || eventId;
+  }
+
+  /**
+   * 從單一日曆拉取指定日期的具時間區間行程
+   * @param {string} calendarId
+   * @param {string} dateStr
+   * @param {boolean} isFromDoneCalendar
    * @returns {Promise<GCalSimpleEvent[]>}
    */
-  async listDayEvents(dateStr) {
+  async listCalendarDayEvents(calendarId, dateStr, isFromDoneCalendar) {
     const startOfDay = new Date(`${dateStr}T00:00:00`);
     const endOfDay = new Date(`${dateStr}T23:59:59`);
 
@@ -422,7 +482,8 @@ class GoogleCalendarSync {
       maxResults: '40',
     });
 
-    const data = await this.apiRequest(`${GCAL_API_BASE}?${params.toString()}`);
+    const url = `${GCAL_API_ROOT}/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`;
+    const data = await this.apiRequest(url);
     const items = Array.isArray(data?.items) ? data.items : [];
 
     /** @type {GCalSimpleEvent[]} */
@@ -447,9 +508,43 @@ class GoogleCalendarSync {
         htmlLink: typeof item.htmlLink === 'string' ? item.htmlLink : '',
         eventType: typeof item.eventType === 'string' ? item.eventType : 'default',
         gcalColorId: typeof item.colorId === 'string' ? item.colorId : null,
+        calendarId,
+        isFromDoneCalendar,
       });
     }
     return result;
+  }
+
+  /**
+   * 取得指定日期的所有具時間區間的行程（合併主日曆與「已完成」日曆）
+   * @param {string} dateStr - YYYY-MM-DD
+   * @returns {Promise<GCalSimpleEvent[]>}
+   */
+  async listDayEvents(dateStr) {
+    const primaryEvents = await this.listCalendarDayEvents('primary', dateStr, false);
+
+    /** @type {GCalSimpleEvent[]} */
+    let doneEvents = [];
+    try {
+      const doneCalId = await this.getOrCreateDoneCalendarId(false);
+      if (doneCalId && doneCalId !== 'primary') {
+        doneEvents = await this.listCalendarDayEvents(doneCalId, dateStr, true);
+      }
+    } catch {
+      // 若尚未重新授權 calendarList 權限，先優雅退回只讀取主日曆
+      doneEvents = [];
+    }
+
+    const seen = new Set();
+    /** @type {GCalSimpleEvent[]} */
+    const combined = [];
+    for (const ev of [...primaryEvents, ...doneEvents]) {
+      if (seen.has(ev.gcalEventId)) continue;
+      seen.add(ev.gcalEventId);
+      combined.push(ev);
+    }
+    combined.sort((a, b) => a.startTime.localeCompare(b.startTime));
+    return combined;
   }
 
   /**
@@ -494,9 +589,10 @@ class GoogleCalendarSync {
    * 更新 Google 日曆既有事件
    * @param {string} eventId
    * @param {GCalEventPayload} payload
+   * @param {string} [calendarId='primary']
    * @returns {Promise<void>}
    */
-  async updateEvent(eventId, payload) {
+  async updateEvent(eventId, payload, calendarId = 'primary') {
     const times = this.buildEventTimes(payload.dateStr, payload.startTime, payload.endTime);
     /** @type {Record<string, any>} */
     const body = {
@@ -509,21 +605,28 @@ class GoogleCalendarSync {
     if (payload.colorId !== undefined) {
       body.colorId = payload.colorId;
     }
-    await this.apiRequest(`${GCAL_API_BASE}/${encodeURIComponent(eventId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
+    await this.apiRequest(
+      `${GCAL_API_ROOT}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }
+    );
   }
 
   /**
    * 刪除 Google 日曆既有事件
    * @param {string} eventId
+   * @param {string} [calendarId='primary']
    * @returns {Promise<void>}
    */
-  async deleteEvent(eventId) {
-    await this.apiRequest(`${GCAL_API_BASE}/${encodeURIComponent(eventId)}`, {
-      method: 'DELETE',
-    });
+  async deleteEvent(eventId, calendarId = 'primary') {
+    await this.apiRequest(
+      `${GCAL_API_ROOT}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+      {
+        method: 'DELETE',
+      }
+    );
   }
 }
 

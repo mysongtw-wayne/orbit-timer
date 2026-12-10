@@ -1847,8 +1847,8 @@ function renderScheduleDetailClock(task) {
     const sweepDeg = Math.min(durMin, 720) * 0.5;
     const endDeg = startDeg + sweepDeg;
 
-    const fillOpacity = seg.isFocused ? '0.18' : '0.06';
-    const strokeOpacity = seg.isFocused ? '0.27' : '0.09';
+    const fillOpacity = seg.isFocused ? '0.27' : '0.09';
+    const strokeOpacity = seg.isFocused ? '0.41' : '0.14';
     const strokeWidth = seg.isFocused ? '2.2' : '1.4';
 
     if (sweepDeg >= 359.5) {
@@ -2250,13 +2250,17 @@ async function saveScheduleInlineEdit() {
     dom.scheduleInlineSaveBtn.disabled = true;
     dom.scheduleInlineSaveBtn.textContent = '同步中…';
     try {
-      await gcal.updateEvent(task.gcalEventId, {
-        title: formatGcalSummary(title, task.done),
-        dateStr: state.selectedDate,
-        startTime,
-        endTime,
-        description,
-      });
+      await gcal.updateEvent(
+        task.gcalEventId,
+        {
+          title,
+          dateStr: state.selectedDate,
+          startTime,
+          endTime,
+          description,
+        },
+        task.calendarId || 'primary'
+      );
     } catch (/** @type {any} */ err) {
       dom.scheduleInlineSaveBtn.disabled = false;
       dom.scheduleInlineSaveBtn.textContent = '儲存並同步';
@@ -2322,17 +2326,28 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
 function renderScheduleDetail(task) {
   if (!dom.scheduleDetailCard) return;
 
-  // 控制頂部「回到現在」提示列：僅於雙擊檢視其他任務或空白時段時顯示
+  // 控制頂部「回到今天／回到現在」提示列：非今日時顯示「回到今天」，今日檢視其他時段時顯示「回到現在」
   if (dom.schedulePinBar) {
-    const isInspectingOther = state.scheduleSelectionPinned;
+    const isNotToday = state.selectedDate !== getTodayDateStr();
+    const isInspectingOther = isNotToday || state.scheduleSelectionPinned;
     dom.schedulePinBar.hidden = !isInspectingOther;
     if (isInspectingOther) {
-      if (state.selectedScheduleSlotMin !== null) {
-        dom.schedulePinBarText.textContent = `正在檢視 ${minutesToTimeStr(state.selectedScheduleSlotMin)} 時段`;
-      } else if (task) {
-        dom.schedulePinBarText.textContent = `正在檢視 ${task.startTime}–${task.endTime}`;
+      if (isNotToday) {
+        dom.schedulePinBarText.textContent = `正在檢視 ${state.selectedDate.replace(/-/g, '/')}`;
+        if (dom.scheduleBackToNowBtn) {
+          dom.scheduleBackToNowBtn.textContent = '回到今天';
+        }
       } else {
-        dom.schedulePinBarText.textContent = '正在檢視其他時段';
+        if (state.selectedScheduleSlotMin !== null) {
+          dom.schedulePinBarText.textContent = `正在檢視 ${minutesToTimeStr(state.selectedScheduleSlotMin)} 時段`;
+        } else if (task) {
+          dom.schedulePinBarText.textContent = `正在檢視 ${task.startTime}–${task.endTime}`;
+        } else {
+          dom.schedulePinBarText.textContent = '正在檢視其他時段';
+        }
+        if (dom.scheduleBackToNowBtn) {
+          dom.scheduleBackToNowBtn.textContent = '回到現在';
+        }
       }
     }
   }
@@ -2407,13 +2422,10 @@ function renderScheduleDetail(task) {
 
   dom.scheduleDetailTitle.innerHTML = '';
   if (task.done) {
-    const donePrefix = document.createElement('span');
-    donePrefix.className = 'done-inline-prefix';
-    donePrefix.textContent = '已完成';
     const struckTitle = document.createElement('span');
     struckTitle.className = 'done-strikethrough';
     struckTitle.textContent = task.title;
-    dom.scheduleDetailTitle.append(donePrefix, struckTitle);
+    dom.scheduleDetailTitle.append(struckTitle);
   } else {
     dom.scheduleDetailTitle.textContent = task.title;
   }
@@ -2647,13 +2659,17 @@ async function saveQuickTimeDialog() {
     dom.saveQuickTimeBtn.disabled = true;
     dom.saveQuickTimeBtn.textContent = '同步中…';
     try {
-      await gcal.updateEvent(task.gcalEventId, {
-        title: formatGcalSummary(task.title, task.done),
-        dateStr: state.selectedDate,
-        startTime,
-        endTime,
-        description: task.description || '',
-      });
+      await gcal.updateEvent(
+        task.gcalEventId,
+        {
+          title: task.title,
+          dateStr: state.selectedDate,
+          startTime,
+          endTime,
+          description: task.description || '',
+        },
+        task.calendarId || 'primary'
+      );
     } catch (/** @type {any} */ err) {
       dom.saveQuickTimeBtn.disabled = false;
       dom.saveQuickTimeBtn.textContent = '儲存並同步';
@@ -2768,13 +2784,17 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
     const isDemoTask = task.id.startsWith('demo-');
     if (isConnected && task.gcalEventId && !isDemoTask) {
       try {
-        await gcal.updateEvent(task.gcalEventId, {
-          title: formatGcalSummary(task.title, task.done),
-          dateStr: state.selectedDate,
-          startTime: newStartTime,
-          endTime: newEndTime,
-          description: task.description || '',
-        });
+        await gcal.updateEvent(
+          task.gcalEventId,
+          {
+            title: task.title,
+            dateStr: state.selectedDate,
+            startTime: newStartTime,
+            endTime: newEndTime,
+            description: task.description || '',
+          },
+          task.calendarId || 'primary'
+        );
         showToast(`已拖曳並同步「${task.title}」至 ${newStartTime}–${newEndTime}`);
       } catch (/** @type {any} */ err) {
         // 同步失敗時還原回原時段
@@ -3089,13 +3109,10 @@ function renderScheduleView() {
     const titleEl = document.createElement('span');
     titleEl.className = 'schedule-block__title';
     if (task.done) {
-      const prefixEl = document.createElement('span');
-      prefixEl.className = 'schedule-block__done-prefix';
-      prefixEl.textContent = '已完成';
       const textEl = document.createElement('span');
       textEl.className = 'schedule-block__title-text';
       textEl.textContent = task.title;
-      titleEl.append(prefixEl, textEl);
+      titleEl.append(textEl);
     } else {
       titleEl.textContent = task.title;
     }
@@ -3175,26 +3192,31 @@ async function toggleTaskDone(taskId) {
   const isDemoTask = task.id.startsWith('demo-');
   if (gcal?.isConnected() && task.gcalEventId && !isDemoTask) {
     try {
-      const nextColorId = nextDone ? GCAL_DONE_COLOR_ID : origGcalColorId;
-      await gcal.updateEvent(task.gcalEventId, {
-        title: formatGcalSummary(task.title, nextDone),
-        dateStr: state.selectedDate,
-        startTime: task.startTime,
-        endTime: task.endTime,
-        description: task.description || '',
-        colorId: nextColorId,
-      });
-      task.gcalColorId = nextColorId;
-      showToast(
-        nextDone
-          ? `已標記「${task.title}」為已完成（行事曆已設為預設顏色）`
-          : `已還原「${task.title}」並同步至 Google 行事曆`
-      );
+      const sourceCalId = task.calendarId || 'primary';
+      if (nextDone) {
+        const doneCalId = await gcal.getOrCreateDoneCalendarId(true);
+        if (doneCalId && sourceCalId !== doneCalId) {
+          const movedId = await gcal.moveEventToCalendar(task.gcalEventId, sourceCalId, doneCalId);
+          task.gcalEventId = movedId;
+          task.calendarId = doneCalId;
+        }
+        saveCachedTasksForDate(state.selectedDate, state.tasks);
+        showToast(`已將「${task.title}」移至「已完成」日曆`);
+      } else {
+        if (sourceCalId !== 'primary') {
+          const movedId = await gcal.moveEventToCalendar(task.gcalEventId, sourceCalId, 'primary');
+          task.gcalEventId = movedId;
+          task.calendarId = 'primary';
+        }
+        saveCachedTasksForDate(state.selectedDate, state.tasks);
+        showToast(`已將「${task.title}」移回主日曆`);
+      }
     } catch (/** @type {any} */ err) {
+      const msg = err?.message || '未知錯誤';
       showToast(
         nextDone
-          ? `已在本機標記完成（Google 行事曆同步失敗：${err?.message || '未知錯誤'}）`
-          : `已在本機取消完成（Google 行事曆同步失敗：${err?.message || '未知錯誤'}）`
+          ? `已在本機標記完成（移動至「已完成」日曆失敗，請點右上角重新連結授權：${msg}）`
+          : `已在本機取消完成（移回主日曆失敗：${msg}）`
       );
     }
   } else {
@@ -3302,7 +3324,7 @@ async function deleteTaskById(taskId) {
   const isDemoTask = target.id.startsWith('demo-');
   try {
     if (gcal?.isConnected() && target.gcalEventId && !isDemoTask) {
-      await gcal.deleteEvent(target.gcalEventId);
+      await gcal.deleteEvent(target.gcalEventId, target.calendarId || 'primary');
     }
     state.tasks = state.tasks.filter((t) => t.id !== taskId);
     delete taskMetaMap[target.gcalEventId];
@@ -3365,13 +3387,10 @@ async function pullFromGoogleCalendar(silent = false) {
   try {
     const events = await gcal.listDayEvents(state.selectedDate);
 
-    /** @type {Array<{ eventId: string, title: string, startTime: string, endTime: string, description: string }>} */
-    const eventsToRepair = [];
-
     /** @type {OrbitTask[]} */
     const syncedTasks = events.map((/** @type {any} */ ev, /** @type {number} */ idx) => {
       const savedMeta = taskMetaMap[ev.gcalEventId];
-      const isDone = hasDonePrefix(ev.title);
+      const isDone = Boolean(ev.isFromDoneCalendar) || hasDonePrefix(ev.title);
       const cleanTitle = stripDoneFormatting(ev.title);
       const color = savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length];
       const origGcalColorId =
@@ -3380,22 +3399,10 @@ async function pullFromGoogleCalendar(silent = false) {
           : ev.gcalColorId || null;
       taskMetaMap[ev.gcalEventId] = { done: isDone, color, origGcalColorId };
 
-      // 若 Google 行事曆標題殘留 \u0336 或已完成但尚未切回預設顏色，自動同步更新
-      const needsRepair = /\u0336/.test(ev.title) || (isDone && ev.gcalColorId !== GCAL_DONE_COLOR_ID);
-      if (needsRepair) {
-        eventsToRepair.push({
-          eventId: ev.gcalEventId,
-          title: formatGcalSummary(cleanTitle, isDone),
-          startTime: ev.startTime,
-          endTime: ev.endTime,
-          description: ev.description || '',
-          colorId: isDone ? GCAL_DONE_COLOR_ID : origGcalColorId,
-        });
-      }
-
       return {
         id: `gcal-${ev.gcalEventId}`,
         gcalEventId: ev.gcalEventId,
+        calendarId: ev.calendarId || 'primary',
         title: cleanTitle,
         startTime: ev.startTime,
         endTime: ev.endTime,
@@ -3403,30 +3410,12 @@ async function pullFromGoogleCalendar(silent = false) {
         description: ev.description || '',
         htmlLink: ev.htmlLink || '',
         eventType: ev.eventType || 'default',
-        gcalColorId: isDone ? GCAL_DONE_COLOR_ID : ev.gcalColorId,
+        gcalColorId: ev.gcalColorId,
         color,
         done: isDone,
       };
     });
     persistTaskMeta();
-
-    // 背景自動修復殘留 \u0336 的 Google 行事曆標題
-    if (eventsToRepair.length > 0) {
-      Promise.allSettled(
-        eventsToRepair.map((item) =>
-          gcal.updateEvent(item.eventId, {
-            title: item.title,
-            dateStr: state.selectedDate,
-            startTime: item.startTime,
-            endTime: item.endTime,
-            description: item.description,
-            colorId: item.colorId,
-          })
-        )
-      ).then(() => {
-        showToast(`已自動同步更新 ${eventsToRepair.length} 筆已完成行程的標題與預設顏色`);
-      });
-    }
 
     state.tasks = syncedTasks;
     saveCachedTasksForDate(state.selectedDate, syncedTasks);
@@ -3654,6 +3643,7 @@ function bindEvents() {
         state.tasks.push({
           id: `gcal-${gcalEventId}`,
           gcalEventId,
+          calendarId: 'primary',
           title,
           description,
           startTime,
@@ -3843,13 +3833,56 @@ function bindEvents() {
     applySelectedDate(`${y}-${m}-${d}`);
   };
 
-  dom.schedulePrevWeekBtn.addEventListener('click', () => shiftSelectedDate(-7));
-  dom.schedulePrevDayBtn.addEventListener('click', () => shiftSelectedDate(-1));
-  dom.scheduleTodayBtn.addEventListener('click', () => resetScheduleToNow());
-  dom.scheduleNextDayBtn.addEventListener('click', () => shiftSelectedDate(1));
-  dom.scheduleNextWeekBtn.addEventListener('click', () => shiftSelectedDate(7));
+  // 左側時間條水平滑動切換日期：向左滑→昨天、向右滑→明天
+  if (dom.scheduleBar) {
+    let swipeActive = false;
+    let swipePointerId = -1;
+    let swipeStartX = 0;
+    let swipeStartY = 0;
 
-  // 右側任務框「回到現在」按鈕
+    dom.scheduleBar.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        swipeActive = true;
+        swipePointerId = e.pointerId;
+        swipeStartX = e.clientX;
+        swipeStartY = e.clientY;
+      },
+      { capture: true }
+    );
+
+    dom.scheduleBar.addEventListener(
+      'pointerup',
+      (e) => {
+        if (!swipeActive || e.pointerId !== swipePointerId) return;
+        swipeActive = false;
+        // 若正在長按拖曳任務塊，不觸發水平切日
+        if (dom.scheduleBar.querySelector('.schedule-block.is-dragging')) return;
+
+        const dx = e.clientX - swipeStartX;
+        const dy = e.clientY - swipeStartY;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          if (dx < 0) {
+            shiftSelectedDate(-1);
+          } else {
+            shiftSelectedDate(1);
+          }
+        }
+      },
+      { capture: true }
+    );
+
+    dom.scheduleBar.addEventListener(
+      'pointercancel',
+      () => {
+        swipeActive = false;
+      },
+      { capture: true }
+    );
+  }
+
+  // 右側任務框「回到今天／回到現在」按鈕
   dom.scheduleBackToNowBtn?.addEventListener('click', () => resetScheduleToNow());
 
   // 時間條空白處：長按（500ms）開啟「加入任務」並帶入該時間點；點兩下檢視該時間點（再點兩下回到現在）

@@ -118,21 +118,14 @@
             <div class="schedule-header__date" id="scheduleDateLabel">今日行程</div>
             <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
           </div>
-          <div class="schedule-date-nav" role="group" aria-label="切換日期">
-            <button type="button" class="schedule-date-nav__btn" id="schedulePrevWeekBtn" title="上週" aria-label="上週">上週</button>
-            <button type="button" class="schedule-date-nav__btn" id="schedulePrevDayBtn" title="昨日" aria-label="昨日">昨日</button>
-            <button type="button" class="schedule-date-nav__btn schedule-date-nav__btn--today" id="scheduleTodayBtn" title="回到今天" aria-label="回到今天">Today</button>
-            <button type="button" class="schedule-date-nav__btn" id="scheduleNextDayBtn" title="明日" aria-label="明日">明日</button>
-            <button type="button" class="schedule-date-nav__btn" id="scheduleNextWeekBtn" title="下週" aria-label="下週">下週</button>
-          </div>
         </div>
 
         <div class="schedule-detail-card" id="scheduleDetailCard">
+          <div class="schedule-pin-bar" id="schedulePinBar" hidden>
+            <span class="schedule-pin-bar__text" id="schedulePinBarText">正在檢視其他時段</span>
+            <button type="button" class="schedule-pin-bar__btn" id="scheduleBackToNowBtn">回到現在</button>
+          </div>
           <div class="schedule-detail-content" id="scheduleDetailContent" hidden>
-            <div class="schedule-pin-bar" id="schedulePinBar" hidden>
-              <span class="schedule-pin-bar__text" id="schedulePinBarText">正在檢視其他時段</span>
-              <button type="button" class="schedule-pin-bar__btn" id="scheduleBackToNowBtn">回到現在</button>
-            </div>
             <div class="schedule-detail-info" id="scheduleDetailView">
               <div class="schedule-title-row">
                 <div class="schedule-detail-badges" id="scheduleDetailBadges"></div>
@@ -239,7 +232,7 @@
       </aside>
     </section>
 
-    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.15.0 · 2026/12/10 21:37</footer>
+    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.16.0 · 2026/12/11 06:46</footer>
   </main>
 
   <!-- 新增／編輯待辦事項 Dialog -->

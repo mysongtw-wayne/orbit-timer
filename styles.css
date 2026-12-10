@@ -2278,6 +2278,7 @@ body {
   position: relative;
   height: calc(100dvh - 84px);
   min-height: 440px;
+  touch-action: none;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1.5px solid var(--border-strong);
