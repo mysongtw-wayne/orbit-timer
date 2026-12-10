@@ -1847,8 +1847,8 @@ function renderScheduleDetailClock(task) {
     const sweepDeg = Math.min(durMin, 720) * 0.5;
     const endDeg = startDeg + sweepDeg;
 
-    const fillOpacity = seg.isFocused ? '0.12' : '0.06';
-    const strokeOpacity = seg.isFocused ? '0.18' : '0.09';
+    const fillOpacity = seg.isFocused ? '0.18' : '0.06';
+    const strokeOpacity = seg.isFocused ? '0.27' : '0.09';
     const strokeWidth = seg.isFocused ? '2.2' : '1.4';
 
     if (sweepDeg >= 359.5) {
@@ -2703,12 +2703,17 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
   let lastTapX = 0;
   let lastTapY = 0;
 
-  // 拖曳狀態暫存
+  // 拖曳狀態暫存（支援中間平移、上緣調開始、下緣調結束）
+  /** @type {'move' | 'resize-start' | 'resize-end'} */
+  let dragMode = 'move';
   let origStartMin = 0;
+  let origEndMin = 0;
   let durationMin = 30;
   let origStartTime = '';
   let origEndTime = '';
+  let origMinutes = 30;
   let previewStartMin = 0;
+  let previewEndMin = 0;
   /** @type {HTMLSpanElement | null} */
   let dragBadge = null;
 
@@ -2720,16 +2725,31 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
   };
 
   const cleanupDragVisual = () => {
-    blockEl.classList.remove('is-dragging', 'is-pressing');
+    blockEl.classList.remove(
+      'is-dragging',
+      'is-pressing',
+      'is-resizing',
+      'is-resizing-start',
+      'is-resizing-end'
+    );
     if (dragBadge) {
       dragBadge.remove();
       dragBadge = null;
     }
   };
 
+  const formatDragBadgeText = (sMin, eMin) => {
+    const sStr = minutesToTimeStr(sMin);
+    const eStr = minutesToTimeStr(eMin);
+    if (dragMode === 'resize-start') return `調開始 ${sStr} – ${eStr}`;
+    if (dragMode === 'resize-end') return `${sStr} – 調結束 ${eStr}`;
+    return `${sStr} – ${eStr}`;
+  };
+
   const finishDragAndSync = async () => {
     const newStartTime = minutesToTimeStr(previewStartMin);
-    const newEndTime = minutesToTimeStr(previewStartMin + durationMin);
+    const newEndTime = minutesToTimeStr(previewEndMin);
+    const newMinutes = Math.max(15, previewEndMin - previewStartMin);
     cleanupDragVisual();
 
     if (newStartTime === origStartTime && newEndTime === origEndTime) {
@@ -2739,6 +2759,7 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
 
     task.startTime = newStartTime;
     task.endTime = newEndTime;
+    task.minutes = newMinutes;
     saveCachedTasksForDate(state.selectedDate, state.tasks);
     renderTasks();
     updateClockDisplay();
@@ -2759,6 +2780,7 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
         // 同步失敗時還原回原時段
         task.startTime = origStartTime;
         task.endTime = origEndTime;
+        task.minutes = origMinutes;
         saveCachedTasksForDate(state.selectedDate, state.tasks);
         renderTasks();
         updateClockDisplay();
@@ -2778,6 +2800,19 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
     moved = false;
     startX = e.clientX;
     startY = e.clientY;
+
+    // 依按壓位置判定：上緣調開始時間、下緣調結束時間、中間整塊移動
+    const rect = blockEl.getBoundingClientRect();
+    const relY = e.clientY - rect.top;
+    const edgeZone = Math.min(Math.max(rect.height * 0.25, 6), 16);
+    if (rect.height >= 24 && relY <= edgeZone) {
+      dragMode = 'resize-start';
+    } else if (rect.height >= 24 && relY >= rect.height - edgeZone) {
+      dragMode = 'resize-end';
+    } else {
+      dragMode = 'move';
+    }
+
     blockEl.classList.add('is-pressing');
 
     pressTimer = window.setTimeout(() => {
@@ -2791,12 +2826,20 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
       isDragging = true;
       origStartMin = sMin;
       durationMin = eMin > sMin ? eMin - sMin : 1440 - sMin + eMin;
+      origEndMin = origStartMin + durationMin;
       origStartTime = task.startTime;
       origEndTime = task.endTime;
+      origMinutes = task.minutes;
       previewStartMin = origStartMin;
+      previewEndMin = origEndMin;
 
       blockEl.classList.remove('is-pressing');
       blockEl.classList.add('is-dragging');
+      if (dragMode === 'resize-start') {
+        blockEl.classList.add('is-resizing', 'is-resizing-start');
+      } else if (dragMode === 'resize-end') {
+        blockEl.classList.add('is-resizing', 'is-resizing-end');
+      }
       try {
         blockEl.setPointerCapture(activePointerId);
       } catch {
@@ -2808,7 +2851,7 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
 
       dragBadge = document.createElement('span');
       dragBadge.className = 'schedule-block__drag-badge';
-      dragBadge.textContent = `${origStartTime} – ${origEndTime}`;
+      dragBadge.textContent = formatDragBadgeText(previewStartMin, previewEndMin);
       blockEl.appendChild(dragBadge);
     }, LONG_PRESS_MS);
   });
@@ -2824,18 +2867,43 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
       const deltaY = e.clientY - startY;
       const rawDeltaMin = (deltaY / barRect.height) * SCHEDULE_SPAN_MIN;
       const snappedDelta = Math.round(rawDeltaMin / 15) * 15;
-      const maxStart = Math.max(SCHEDULE_START_MIN, SCHEDULE_END_MIN - durationMin);
-      const clampedStart = Math.max(
-        SCHEDULE_START_MIN,
-        Math.min(maxStart, origStartMin + snappedDelta)
-      );
 
-      if (clampedStart !== previewStartMin) {
-        previewStartMin = clampedStart;
+      let nextStart = previewStartMin;
+      let nextEnd = previewEndMin;
+
+      if (dragMode === 'move') {
+        const maxStart = Math.max(SCHEDULE_START_MIN, SCHEDULE_END_MIN - durationMin);
+        nextStart = Math.max(
+          SCHEDULE_START_MIN,
+          Math.min(maxStart, origStartMin + snappedDelta)
+        );
+        nextEnd = nextStart + durationMin;
+      } else if (dragMode === 'resize-start') {
+        nextStart = Math.max(
+          SCHEDULE_START_MIN,
+          Math.min(origEndMin - 15, origStartMin + snappedDelta)
+        );
+        nextEnd = origEndMin;
+      } else {
+        nextStart = origStartMin;
+        nextEnd = Math.min(
+          SCHEDULE_END_MIN,
+          Math.max(origStartMin + 15, origEndMin + snappedDelta)
+        );
+      }
+
+      if (nextStart !== previewStartMin || nextEnd !== previewEndMin) {
+        previewStartMin = nextStart;
+        previewEndMin = nextEnd;
         const topPct = ((previewStartMin - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
+        const heightPct = Math.max(
+          2.2,
+          ((previewEndMin - previewStartMin) / SCHEDULE_SPAN_MIN) * 100
+        );
         blockEl.style.top = `calc(${topPct}% + 1px)`;
+        blockEl.style.height = `calc(${heightPct}% - 2px)`;
         if (dragBadge) {
-          dragBadge.textContent = `${minutesToTimeStr(previewStartMin)} – ${minutesToTimeStr(previewStartMin + durationMin)}`;
+          dragBadge.textContent = formatDragBadgeText(previewStartMin, previewEndMin);
         }
       }
       return;
@@ -3615,8 +3683,8 @@ function bindEvents() {
 
   // 調整任務時間彈窗：刪除按鈕
   dom.quickTimeDeleteBtn?.addEventListener('click', async () => {
-    if (!quickTimeTargetTaskId) return;
-    const deleted = await deleteTaskById(quickTimeTargetTaskId);
+    if (!quickTimeTaskId) return;
+    const deleted = await deleteTaskById(quickTimeTaskId);
     if (deleted) {
       closeQuickTimeDialog();
     }

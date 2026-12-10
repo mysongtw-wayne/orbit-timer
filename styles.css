@@ -2368,6 +2368,42 @@ body {
     0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
+.schedule-block::before,
+.schedule-block::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 0.16s ease, width 0.16s ease, background-color 0.16s ease;
+}
+
+.schedule-block::before {
+  top: 2px;
+}
+
+.schedule-block::after {
+  bottom: 2px;
+}
+
+.schedule-block.is-resizing {
+  transform: none;
+  cursor: ns-resize;
+}
+
+.schedule-block.is-resizing-start::before,
+.schedule-block.is-resizing-end::after {
+  width: 42px;
+  height: 3.5px;
+  background: #ffffff;
+  opacity: 1;
+}
+
 .schedule-block__drag-badge {
   position: absolute;
   left: 50%;
@@ -3566,12 +3602,12 @@ body {
   }
 
   .schedule-detail-title {
-    font-size: 2.13rem;
+    font-size: 1.26rem;
   }
 
   .schedule-detail-remaining,
   .schedule-remaining__time {
-    font-size: 2.13rem;
+    font-size: 1.26rem;
   }
 
   .schedule-detail-remaining.is-ended .schedule-remaining__time {
