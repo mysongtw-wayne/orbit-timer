@@ -10,6 +10,7 @@ const GCAL_STORAGE = {
   accessToken: 'orbit-gcal-access-token',
   tokenExpiresAt: 'orbit-gcal-token-expires-at',
   wasConnected: 'orbit-gcal-was-connected',
+  selectedCalendars: 'orbit-gcal-selected-calendars',
 };
 
 const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar';
@@ -39,7 +40,19 @@ const GCAL_DONE_CALENDAR_NAME = '已完成';
  * @property {string} eventType
  * @property {string | null} gcalColorId
  * @property {string} calendarId
+ * @property {string} calendarColor
  * @property {boolean} isFromDoneCalendar
+ */
+
+/**
+ * @typedef {Object} GCalCalendarInfo
+ * @property {string} id
+ * @property {string} summary
+ * @property {string} backgroundColor
+ * @property {boolean} primary
+ * @property {boolean} selected
+ * @property {string} accessRole
+ * @property {boolean} isDoneCalendar
  */
 
 class GoogleCalendarSync {
@@ -56,6 +69,8 @@ class GoogleCalendarSync {
     this.refreshPromise = null;
     /** @type {string | null} */
     this.doneCalendarId = null;
+    /** @type {GCalCalendarInfo[]} */
+    this.calendars = [];
 
     this.consumeRedirectHash();
     this.restoreToken();
@@ -378,6 +393,78 @@ class GoogleCalendarSync {
     }
     this.clearToken(true);
     this.doneCalendarId = null;
+    this.calendars = [];
+  }
+
+  /**
+   * 讀取使用者本機儲存的勾選日曆 ID 清單（null 代表尚未自訂，沿用 Google 預設勾選）
+   * @returns {string[] | null}
+   */
+  getSelectedCalendarIds() {
+    try {
+      const raw = localStorage.getItem(GCAL_STORAGE.selectedCalendars);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 儲存使用者勾選要同步顯示的日曆 ID 清單
+   * @param {string[]} ids
+   */
+  setSelectedCalendarIds(ids) {
+    try {
+      localStorage.setItem(GCAL_STORAGE.selectedCalendars, JSON.stringify(ids));
+    } catch {
+      // 忽略本機儲存限制
+    }
+  }
+
+  /**
+   * 取得帳號內全部日曆清單
+   * @param {boolean} [forceRefresh=false]
+   * @returns {Promise<GCalCalendarInfo[]>}
+   */
+  async listCalendars(forceRefresh = false) {
+    if (!forceRefresh && this.calendars.length > 0) {
+      return this.calendars;
+    }
+    const listData = await this.apiRequest(`${GCAL_API_ROOT}/users/me/calendarList`);
+    const items = Array.isArray(listData?.items) ? listData.items : [];
+    /** @type {GCalCalendarInfo[]} */
+    const mapped = items
+      .filter((/** @type {any} */ cal) => cal && cal.id && !cal.deleted)
+      .map((/** @type {any} */ cal) => {
+        const summary = (cal.summaryOverride || cal.summary || cal.id).trim();
+        const isDoneCalendar = summary === GCAL_DONE_CALENDAR_NAME;
+        if (isDoneCalendar) {
+          this.doneCalendarId = cal.id;
+        }
+        return {
+          id: cal.id,
+          summary,
+          backgroundColor: typeof cal.backgroundColor === 'string' ? cal.backgroundColor : '#38bdf8',
+          primary: Boolean(cal.primary),
+          selected: Boolean(cal.selected),
+          accessRole: typeof cal.accessRole === 'string' ? cal.accessRole : 'reader',
+          isDoneCalendar,
+        };
+      });
+
+    mapped.sort((a, b) => {
+      if (a.primary !== b.primary) return a.primary ? -1 : 1;
+      if (a.isDoneCalendar !== b.isDoneCalendar) return a.isDoneCalendar ? -1 : 1;
+      const aWritable = a.accessRole === 'owner' || a.accessRole === 'writer';
+      const bWritable = b.accessRole === 'owner' || b.accessRole === 'writer';
+      if (aWritable !== bWritable) return aWritable ? -1 : 1;
+      return a.summary.localeCompare(b.summary, 'zh-Hant');
+    });
+
+    this.calendars = mapped;
+    return mapped;
   }
 
   /**
@@ -419,13 +506,8 @@ class GoogleCalendarSync {
    */
   async getOrCreateDoneCalendarId(createIfMissing = true) {
     if (this.doneCalendarId) return this.doneCalendarId;
-    const listData = await this.apiRequest(
-      `${GCAL_API_ROOT}/users/me/calendarList?minAccessRole=writer`
-    );
-    const items = Array.isArray(listData?.items) ? listData.items : [];
-    const found = items.find(
-      (/** @type {any} */ cal) => (cal?.summary || '').trim() === GCAL_DONE_CALENDAR_NAME
-    );
+    const calendars = await this.listCalendars(true);
+    const found = calendars.find((cal) => cal.isDoneCalendar);
     if (found?.id) {
       this.doneCalendarId = found.id;
       return found.id;
@@ -442,6 +524,7 @@ class GoogleCalendarSync {
     });
     if (created?.id) {
       this.doneCalendarId = created.id;
+      this.calendars = [];
       return created.id;
     }
     throw new Error('無法建立「已完成」日曆');
@@ -468,9 +551,10 @@ class GoogleCalendarSync {
    * @param {string} calendarId
    * @param {string} dateStr
    * @param {boolean} isFromDoneCalendar
+   * @param {string} [calendarColor='']
    * @returns {Promise<GCalSimpleEvent[]>}
    */
-  async listCalendarDayEvents(calendarId, dateStr, isFromDoneCalendar) {
+  async listCalendarDayEvents(calendarId, dateStr, isFromDoneCalendar, calendarColor = '') {
     const startOfDay = new Date(`${dateStr}T00:00:00`);
     const endOfDay = new Date(`${dateStr}T23:59:59`);
 
@@ -509,6 +593,7 @@ class GoogleCalendarSync {
         eventType: typeof item.eventType === 'string' ? item.eventType : 'default',
         gcalColorId: typeof item.colorId === 'string' ? item.colorId : null,
         calendarId,
+        calendarColor,
         isFromDoneCalendar,
       });
     }
@@ -516,32 +601,46 @@ class GoogleCalendarSync {
   }
 
   /**
-   * 取得指定日期的所有具時間區間的行程（合併主日曆與「已完成」日曆）
+   * 取得指定日期的所有具時間區間的行程（合併所有已勾選日曆與「已完成」日曆）
    * @param {string} dateStr - YYYY-MM-DD
    * @returns {Promise<GCalSimpleEvent[]>}
    */
   async listDayEvents(dateStr) {
-    const primaryEvents = await this.listCalendarDayEvents('primary', dateStr, false);
-
-    /** @type {GCalSimpleEvent[]} */
-    let doneEvents = [];
+    /** @type {GCalCalendarInfo[]} */
+    let calendars = [];
     try {
-      const doneCalId = await this.getOrCreateDoneCalendarId(false);
-      if (doneCalId && doneCalId !== 'primary') {
-        doneEvents = await this.listCalendarDayEvents(doneCalId, dateStr, true);
-      }
+      calendars = await this.listCalendars(false);
     } catch {
       // 若尚未重新授權 calendarList 權限，先優雅退回只讀取主日曆
-      doneEvents = [];
+      return this.listCalendarDayEvents('primary', dateStr, false, '');
     }
+
+    const savedSelected = this.getSelectedCalendarIds();
+    const targetCalendars = savedSelected
+      ? calendars.filter((c) => savedSelected.includes(c.id))
+      : calendars.filter((c) => c.selected || c.primary || c.isDoneCalendar);
+
+    if (targetCalendars.length === 0) {
+      return [];
+    }
+
+    const settled = await Promise.allSettled(
+      targetCalendars.map((cal) =>
+        this.listCalendarDayEvents(cal.id, dateStr, cal.isDoneCalendar, cal.backgroundColor)
+      )
+    );
 
     const seen = new Set();
     /** @type {GCalSimpleEvent[]} */
     const combined = [];
-    for (const ev of [...primaryEvents, ...doneEvents]) {
-      if (seen.has(ev.gcalEventId)) continue;
-      seen.add(ev.gcalEventId);
-      combined.push(ev);
+    for (const outcome of settled) {
+      if (outcome.status !== 'fulfilled') continue;
+      for (const ev of outcome.value) {
+        const key = `${ev.calendarId}:${ev.gcalEventId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        combined.push(ev);
+      }
     }
     combined.sort((a, b) => a.startTime.localeCompare(b.startTime));
     return combined;

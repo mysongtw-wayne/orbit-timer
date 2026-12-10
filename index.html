@@ -232,7 +232,7 @@
       </aside>
     </section>
 
-    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.16.0 · 2026/12/11 06:46</footer>
+    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.17.0 · 2026/12/11 07:09</footer>
   </main>
 
   <!-- 新增／編輯待辦事項 Dialog -->
@@ -345,6 +345,11 @@
           <label for="gcalDateInput">同步日期</label>
           <input type="date" id="gcalDateInput">
         </div>
+      </div>
+
+      <div class="field" id="gcalCalendarsField" hidden>
+        <label>同步顯示的日曆（勾選後立即生效）</label>
+        <div class="gcal-calendar-list" id="gcalCalendarList" role="group" aria-label="選擇同步顯示的日曆"></div>
       </div>
 
       <details class="setup-guide">

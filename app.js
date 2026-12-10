@@ -204,6 +204,8 @@ const dom = {
   gcalStatusDetail: /** @type {HTMLElement} */ (document.getElementById('gcalStatusDetail')),
   gcalClientIdInput: /** @type {HTMLInputElement} */ (document.getElementById('gcalClientIdInput')),
   gcalDateInput: /** @type {HTMLInputElement} */ (document.getElementById('gcalDateInput')),
+  gcalCalendarsField: /** @type {HTMLElement} */ (document.getElementById('gcalCalendarsField')),
+  gcalCalendarList: /** @type {HTMLElement} */ (document.getElementById('gcalCalendarList')),
   currentOriginCode: /** @type {HTMLElement} */ (document.getElementById('currentOriginCode')),
   copyOriginBtn: /** @type {HTMLButtonElement} */ (document.getElementById('copyOriginBtn')),
   gcalConnectBtn: /** @type {HTMLButtonElement} */ (document.getElementById('gcalConnectBtn')),
@@ -3168,12 +3170,17 @@ async function toggleTaskDone(taskId) {
     prevMeta.origGcalColorId !== undefined
       ? prevMeta.origGcalColorId
       : task.gcalColorId || null;
+  const currentCalId = task.calendarId || 'primary';
+  const origCalendarId =
+    prevMeta.origCalendarId ||
+    (gcal?.doneCalendarId && currentCalId === gcal.doneCalendarId ? 'primary' : currentCalId);
 
   task.done = nextDone;
   taskMetaMap[task.gcalEventId] = {
     done: nextDone,
     color: task.color,
     origGcalColorId,
+    origCalendarId,
   };
 
   // 若正在檢視非目前時段的任務則維持鎖定；若原本就是預設追蹤現在，則讓 findCurrentTimeTask 自然保留至時段結束
@@ -3203,13 +3210,14 @@ async function toggleTaskDone(taskId) {
         saveCachedTasksForDate(state.selectedDate, state.tasks);
         showToast(`已將「${task.title}」移至「已完成」日曆`);
       } else {
-        if (sourceCalId !== 'primary') {
-          const movedId = await gcal.moveEventToCalendar(task.gcalEventId, sourceCalId, 'primary');
+        const targetCalId = origCalendarId || 'primary';
+        if (sourceCalId !== targetCalId) {
+          const movedId = await gcal.moveEventToCalendar(task.gcalEventId, sourceCalId, targetCalId);
           task.gcalEventId = movedId;
-          task.calendarId = 'primary';
+          task.calendarId = targetCalId;
         }
         saveCachedTasksForDate(state.selectedDate, state.tasks);
-        showToast(`已將「${task.title}」移回主日曆`);
+        showToast(`已將「${task.title}」移回原本日曆`);
       }
     } catch (/** @type {any} */ err) {
       const msg = err?.message || '未知錯誤';
@@ -3249,6 +3257,83 @@ function getDefaultNextSlot() {
 }
 
 /**
+ * 渲染 Google 日曆設定視窗中的多日曆勾選清單
+ */
+async function renderGcalCalendarSelector() {
+  if (!dom.gcalCalendarsField || !dom.gcalCalendarList) return;
+  if (!gcal?.isConnected()) {
+    dom.gcalCalendarsField.hidden = true;
+    dom.gcalCalendarList.innerHTML = '';
+    return;
+  }
+
+  dom.gcalCalendarsField.hidden = false;
+  dom.gcalCalendarList.innerHTML = '<div class="gcal-calendar-item">正在載入日曆清單…</div>';
+
+  try {
+    const calendars = await gcal.listCalendars(true);
+    const savedSelected = gcal.getSelectedCalendarIds();
+    const selectedSet = new Set(
+      savedSelected
+        ? savedSelected
+        : calendars
+            .filter((/** @type {any} */ c) => c.selected || c.primary || c.isDoneCalendar)
+            .map((/** @type {any} */ c) => c.id)
+    );
+
+    dom.gcalCalendarList.innerHTML = '';
+    for (const cal of calendars) {
+      const label = document.createElement('label');
+      label.className = 'gcal-calendar-item';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = cal.id;
+      cb.checked = selectedSet.has(cal.id);
+      cb.addEventListener('change', () => {
+        const checkedIds = Array.from(
+          dom.gcalCalendarList.querySelectorAll('input[type="checkbox"]:checked')
+        ).map((el) => /** @type {HTMLInputElement} */ (el).value);
+        gcal.setSelectedCalendarIds(checkedIds);
+        pullFromGoogleCalendar(true);
+      });
+
+      const dot = document.createElement('span');
+      dot.className = 'gcal-calendar-item__dot';
+      dot.style.backgroundColor = cal.backgroundColor || '#38bdf8';
+
+      const name = document.createElement('span');
+      name.className = 'gcal-calendar-item__name';
+      name.textContent = cal.summary;
+
+      label.append(cb, dot, name);
+
+      if (cal.primary) {
+        const badge = document.createElement('span');
+        badge.className = 'gcal-calendar-item__badge';
+        badge.textContent = '主日曆';
+        label.appendChild(badge);
+      } else if (cal.isDoneCalendar) {
+        const badge = document.createElement('span');
+        badge.className = 'gcal-calendar-item__badge';
+        badge.textContent = '已完成';
+        label.appendChild(badge);
+      } else if (cal.accessRole !== 'owner' && cal.accessRole !== 'writer') {
+        const badge = document.createElement('span');
+        badge.className = 'gcal-calendar-item__badge';
+        badge.textContent = '唯讀';
+        label.appendChild(badge);
+      }
+
+      dom.gcalCalendarList.appendChild(label);
+    }
+  } catch {
+    dom.gcalCalendarList.innerHTML =
+      '<div class="gcal-calendar-item">無法讀取日曆清單，請點下方「中斷連結」後重新授權一次。</div>';
+  }
+}
+
+/**
  * 開啟 Google 日曆設定視窗
  */
 function openGcalDialog() {
@@ -3257,6 +3342,7 @@ function openGcalDialog() {
   dom.currentOriginCode.textContent = window.location.origin;
   updateGcalUi();
   dom.gcalDialog.showModal();
+  renderGcalCalendarSelector();
 }
 
 /**
@@ -3392,12 +3478,15 @@ async function pullFromGoogleCalendar(silent = false) {
       const savedMeta = taskMetaMap[ev.gcalEventId];
       const isDone = Boolean(ev.isFromDoneCalendar) || hasDonePrefix(ev.title);
       const cleanTitle = stripDoneFormatting(ev.title);
-      const color = savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length];
+      const color = ev.calendarColor || (savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length]);
       const origGcalColorId =
         savedMeta?.origGcalColorId !== undefined
           ? savedMeta.origGcalColorId
           : ev.gcalColorId || null;
-      taskMetaMap[ev.gcalEventId] = { done: isDone, color, origGcalColorId };
+      const origCalendarId = ev.isFromDoneCalendar
+        ? (savedMeta?.origCalendarId || 'primary')
+        : (ev.calendarId || 'primary');
+      taskMetaMap[ev.gcalEventId] = { done: isDone, color, origGcalColorId, origCalendarId };
 
       return {
         id: `gcal-${ev.gcalEventId}`,
