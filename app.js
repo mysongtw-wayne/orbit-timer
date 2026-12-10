@@ -1784,11 +1784,10 @@ function renderScheduleDetailClock(task) {
   ring.setAttribute('r', String(dialR));
   svg.appendChild(ring);
 
-  // 2. 繪製當日所有排定任務（06:00–22:00）的扇形色塊：
-  //    - 目前任務：正常深淺（fill 0.12 / stroke 0.18）
-  //    - 其他任務：淺一半（fill 0.06 / stroke 0.09）
-  //    - 白天（< 18:00）：白天任務畫外圈、晚上（18:00–22:00）畫內圈
-  //    - 晚上（>= 18:00）：不顯示白天任務，只顯示晚上任務並用完整外圈半徑
+  // 2. 繪製當日任務扇形色塊（皆畫在完整外圈，零重疊）：
+  //    - 中午 12 點前（< 12:00）：只顯示 06:00–18:00（隱藏晚上 18:00–22:00）
+  //    - 中午 12 點起（>= 12:00）：只顯示 12:00–22:00（隱藏早上 06:00–12:00）
+  //    - 目前任務：正常深淺（fill 0.12 / stroke 0.18）；其他任務：淺一半（fill 0.06 / stroke 0.09）
   /** @type {Set<number>} */
   const activeHours = new Set();
 
@@ -1804,19 +1803,17 @@ function renderScheduleDetailClock(task) {
     }
   }
 
-  const isEveningNow = new Date().getHours() >= 18;
-  const DAY_END_MIN = 1080; // 18:00
-  const outerSectorR = dialR - 1;
-  const innerSectorR = Math.round(dialR * 0.56);
+  const isAfternoonOrEvening = new Date().getHours() >= 12;
+  const clockWindowStartMin = isAfternoonOrEvening ? 720 : SCHEDULE_START_MIN; // 12:00 或 06:00
+  const clockWindowEndMin = isAfternoonOrEvening ? SCHEDULE_END_MIN : 1080;   // 22:00 或 18:00
+  const sectorR = dialR - 1;
 
   /**
    * @typedef {{
    *   segStart: number,
    *   segEnd: number,
-   *   radius: number,
    *   color: string,
-   *   isFocused: boolean,
-   *   isInner: boolean
+   *   isFocused: boolean
    * }} ClockSectorSeg
    */
 
@@ -1829,55 +1826,20 @@ function renderScheduleDetailClock(task) {
     if (s === null || e === null) continue;
 
     const eAdj = e <= s ? (e === 0 ? 1440 : e + 1440) : e;
-    const cStart = Math.max(s, SCHEDULE_START_MIN);
-    const cEnd = Math.min(eAdj, SCHEDULE_END_MIN);
+    const cStart = Math.max(s, clockWindowStartMin);
+    const cEnd = Math.min(eAdj, clockWindowEndMin);
     if (cEnd <= cStart) continue;
 
-    const isFocused = Boolean(task && t.id === task.id);
-
-    if (isEveningNow) {
-      // 晚上 18:00 起：不顯示 18:00 前的白天扇形，只顯示晚上並使用完整半徑
-      if (cEnd > DAY_END_MIN) {
-        sectorSegments.push({
-          segStart: Math.max(cStart, DAY_END_MIN),
-          segEnd: cEnd,
-          radius: outerSectorR,
-          color: t.color,
-          isFocused,
-          isInner: false,
-        });
-      }
-    } else {
-      // 白天（18:00 前）：白天畫外圈、晚上（18:00–22:00）畫內圈避免重疊
-      if (cStart < DAY_END_MIN) {
-        sectorSegments.push({
-          segStart: cStart,
-          segEnd: Math.min(cEnd, DAY_END_MIN),
-          radius: outerSectorR,
-          color: t.color,
-          isFocused,
-          isInner: false,
-        });
-      }
-      if (cEnd > DAY_END_MIN) {
-        sectorSegments.push({
-          segStart: Math.max(cStart, DAY_END_MIN),
-          segEnd: cEnd,
-          radius: innerSectorR,
-          color: t.color,
-          isFocused,
-          isInner: true,
-        });
-      }
-    }
+    sectorSegments.push({
+      segStart: cStart,
+      segEnd: cEnd,
+      color: t.color,
+      isFocused: Boolean(task && t.id === task.id),
+    });
   }
 
-  // 繪製順序：外圈非焦點 → 外圈焦點 → 內圈非焦點 → 內圈焦點
-  sectorSegments.sort((a, b) => {
-    const layerA = (a.isInner ? 2 : 0) + (a.isFocused ? 1 : 0);
-    const layerB = (b.isInner ? 2 : 0) + (b.isFocused ? 1 : 0);
-    return layerA - layerB;
-  });
+  // 繪製順序：非焦點任務先畫，焦點任務畫在最上層
+  sectorSegments.sort((a, b) => Number(a.isFocused) - Number(b.isFocused));
 
   for (const seg of sectorSegments) {
     const durMin = Math.max(1, seg.segEnd - seg.segStart);
@@ -1894,7 +1856,7 @@ function renderScheduleDetailClock(task) {
       fullCircle.setAttribute('class', 'schedule-clock__sector');
       fullCircle.setAttribute('cx', String(cx));
       fullCircle.setAttribute('cy', String(cy));
-      fullCircle.setAttribute('r', String(seg.radius));
+      fullCircle.setAttribute('r', String(sectorR));
       fullCircle.setAttribute('fill', seg.color);
       fullCircle.setAttribute('fill-opacity', fillOpacity);
       fullCircle.setAttribute('stroke', seg.color);
@@ -1902,13 +1864,13 @@ function renderScheduleDetailClock(task) {
       fullCircle.setAttribute('stroke-width', strokeWidth);
       svg.appendChild(fullCircle);
     } else {
-      const p1 = pt(seg.radius, startDeg);
-      const p2 = pt(seg.radius, endDeg);
+      const p1 = pt(sectorR, startDeg);
+      const p2 = pt(sectorR, endDeg);
       const largeArc = sweepDeg > 180 ? 1 : 0;
       const d = [
         `M ${cx} ${cy}`,
         `L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
-        `A ${seg.radius} ${seg.radius} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+        `A ${sectorR} ${sectorR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
         'Z',
       ].join(' ');
 
