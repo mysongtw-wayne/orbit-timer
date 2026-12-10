@@ -3922,18 +3922,47 @@ function bindEvents() {
     applySelectedDate(`${y}-${m}-${d}`);
   };
 
-  // 左側時間條水平滑動切換日期：向左滑→昨天、向右滑→明天
+  // 左側時間條水平滑動切換日期：向左滑→昨天、向右滑→明天（附跟手位移、浮動提示與滑入動畫）
   if (dom.scheduleBar) {
     let swipeActive = false;
+    let swipeHorizontal = false;
     let swipePointerId = -1;
     let swipeStartX = 0;
     let swipeStartY = 0;
+
+    const swipeHint = document.createElement('div');
+    swipeHint.className = 'schedule-swipe-hint';
+    swipeHint.setAttribute('aria-hidden', 'true');
+    dom.scheduleBar.appendChild(swipeHint);
+
+    const resetSwipeVisual = () => {
+      swipeActive = false;
+      swipeHorizontal = false;
+      if (dom.scheduleBlocks) {
+        dom.scheduleBlocks.classList.remove('is-swiping');
+        dom.scheduleBlocks.style.transform = '';
+        dom.scheduleBlocks.style.opacity = '';
+      }
+      swipeHint.classList.remove('is-visible', 'is-ready');
+    };
+
+    const triggerSlideIn = (/** @type {'left' | 'right'} */ dir) => {
+      if (!dom.scheduleBlocks) return;
+      const cls = dir === 'right' ? 'is-slide-in-right' : 'is-slide-in-left';
+      dom.scheduleBlocks.classList.remove('is-slide-in-left', 'is-slide-in-right');
+      void dom.scheduleBlocks.offsetWidth;
+      dom.scheduleBlocks.classList.add(cls);
+      window.setTimeout(() => {
+        dom.scheduleBlocks?.classList.remove(cls);
+      }, 280);
+    };
 
     dom.scheduleBar.addEventListener(
       'pointerdown',
       (e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         swipeActive = true;
+        swipeHorizontal = false;
         swipePointerId = e.pointerId;
         swipeStartX = e.clientX;
         swipeStartY = e.clientY;
@@ -3942,20 +3971,66 @@ function bindEvents() {
     );
 
     dom.scheduleBar.addEventListener(
-      'pointerup',
+      'pointermove',
       (e) => {
         if (!swipeActive || e.pointerId !== swipePointerId) return;
-        swipeActive = false;
-        // 若正在長按拖曳任務塊，不觸發水平切日
-        if (dom.scheduleBar.querySelector('.schedule-block.is-dragging')) return;
+        if (dom.scheduleBar.querySelector('.schedule-block.is-dragging')) {
+          resetSwipeVisual();
+          return;
+        }
 
         const dx = e.clientX - swipeStartX;
         const dy = e.clientY - swipeStartY;
+
+        if (!swipeHorizontal) {
+          if (Math.abs(dx) >= 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+            swipeHorizontal = true;
+            dom.scheduleBlocks?.classList.add('is-swiping');
+          } else if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx)) {
+            swipeActive = false;
+            return;
+          } else {
+            return;
+          }
+        }
+
+        // 帶阻尼的跟手水平位移（最多約 ±36px）
+        const clampedDx = Math.max(-36, Math.min(36, dx * 0.48));
+        const progress = Math.min(1, Math.abs(dx) / 48);
+        if (dom.scheduleBlocks) {
+          dom.scheduleBlocks.style.transform = `translateX(${clampedDx.toFixed(1)}px)`;
+          dom.scheduleBlocks.style.opacity = String((1 - progress * 0.35).toFixed(2));
+        }
+
+        swipeHint.textContent = dx < 0 ? '← 昨日' : '明日 →';
+        swipeHint.classList.add('is-visible');
+        swipeHint.classList.toggle('is-ready', Math.abs(dx) >= 48);
+      },
+      { capture: true }
+    );
+
+    dom.scheduleBar.addEventListener(
+      'pointerup',
+      (e) => {
+        if (!swipeActive || e.pointerId !== swipePointerId) return;
+        const wasDragging = Boolean(dom.scheduleBar.querySelector('.schedule-block.is-dragging'));
+        const dx = e.clientX - swipeStartX;
+        const dy = e.clientY - swipeStartY;
+        resetSwipeVisual();
+
+        if (wasDragging) return;
         if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          if (typeof navigator.vibrate === 'function') {
+            navigator.vibrate(12);
+          }
           if (dx < 0) {
             shiftSelectedDate(-1);
+            triggerSlideIn('left');
+            showToast(`已切換至 ${state.selectedDate.slice(5).replace('-', '/')}（前一日）`);
           } else {
             shiftSelectedDate(1);
+            triggerSlideIn('right');
+            showToast(`已切換至 ${state.selectedDate.slice(5).replace('-', '/')}（後一日）`);
           }
         }
       },
@@ -3965,7 +4040,7 @@ function bindEvents() {
     dom.scheduleBar.addEventListener(
       'pointercancel',
       () => {
-        swipeActive = false;
+        resetSwipeVisual();
       },
       { capture: true }
     );
