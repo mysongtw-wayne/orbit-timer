@@ -3922,7 +3922,7 @@ function bindEvents() {
     applySelectedDate(`${y}-${m}-${d}`);
   };
 
-  // 左側時間條水平滑動切換日期：向左滑→昨天、向右滑→明天（附跟手位移、浮動提示與滑入動畫）
+  // 左側時間條水平滑動切換日期：向右滑→昨天、向左滑→明天（附跟手位移、浮動提示與滑入動畫）
   if (dom.scheduleBar) {
     let swipeActive = false;
     let swipeHorizontal = false;
@@ -4002,7 +4002,7 @@ function bindEvents() {
           dom.scheduleBlocks.style.opacity = String((1 - progress * 0.35).toFixed(2));
         }
 
-        swipeHint.textContent = dx < 0 ? '← 昨日' : '明日 →';
+        swipeHint.textContent = dx > 0 ? '← 昨日' : '明日 →';
         swipeHint.classList.add('is-visible');
         swipeHint.classList.toggle('is-ready', Math.abs(dx) >= 48);
       },
@@ -4023,13 +4023,13 @@ function bindEvents() {
           if (typeof navigator.vibrate === 'function') {
             navigator.vibrate(12);
           }
-          if (dx < 0) {
+          if (dx > 0) {
             shiftSelectedDate(-1);
-            triggerSlideIn('left');
+            triggerSlideIn('right');
             showToast(`已切換至 ${state.selectedDate.slice(5).replace('-', '/')}（前一日）`);
           } else {
             shiftSelectedDate(1);
-            triggerSlideIn('right');
+            triggerSlideIn('left');
             showToast(`已切換至 ${state.selectedDate.slice(5).replace('-', '/')}（後一日）`);
           }
         }
