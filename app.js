@@ -2706,7 +2706,7 @@ function renderScheduleConnector() {
     startDot.setAttribute('class', 'schedule-connector-dot');
     startDot.setAttribute('cx', x1.toFixed(1));
     startDot.setAttribute('cy', y1.toFixed(1));
-    startDot.setAttribute('r', '5.5');
+    startDot.setAttribute('r', '3.3');
     startDot.setAttribute('fill', strokeColor);
     startDot.style.color = strokeColor;
 
@@ -2714,7 +2714,7 @@ function renderScheduleConnector() {
     endDot.setAttribute('class', 'schedule-connector-dot');
     endDot.setAttribute('cx', endX.toFixed(1));
     endDot.setAttribute('cy', targetY.toFixed(1));
-    endDot.setAttribute('r', '5.5');
+    endDot.setAttribute('r', '3.3');
     endDot.setAttribute('fill', strokeColor);
     endDot.style.color = strokeColor;
 
@@ -2736,7 +2736,7 @@ function renderScheduleConnector() {
   startDot.setAttribute('class', 'schedule-connector-dot');
   startDot.setAttribute('cx', x1.toFixed(1));
   startDot.setAttribute('cy', y1.toFixed(1));
-  startDot.setAttribute('r', '5.5');
+  startDot.setAttribute('r', '3.3');
   startDot.setAttribute('fill', strokeColor);
   startDot.style.color = strokeColor;
 
@@ -2744,7 +2744,7 @@ function renderScheduleConnector() {
   endDot.setAttribute('class', 'schedule-connector-dot');
   endDot.setAttribute('cx', endX.toFixed(1));
   endDot.setAttribute('cy', endY.toFixed(1));
-  endDot.setAttribute('r', '5.5');
+  endDot.setAttribute('r', '3.3');
   endDot.setAttribute('fill', strokeColor);
   endDot.style.color = strokeColor;
 
