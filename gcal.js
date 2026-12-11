@@ -40,6 +40,7 @@ const GCAL_DONE_CALENDAR_NAME = '已完成';
  * @property {string} eventType
  * @property {string | null} gcalColorId
  * @property {string} calendarId
+ * @property {string} calendarSummary
  * @property {string} calendarColor
  * @property {boolean} isFromDoneCalendar
  */
@@ -552,9 +553,16 @@ class GoogleCalendarSync {
    * @param {string} dateStr
    * @param {boolean} isFromDoneCalendar
    * @param {string} [calendarColor='']
+   * @param {string} [calendarSummary='']
    * @returns {Promise<GCalSimpleEvent[]>}
    */
-  async listCalendarDayEvents(calendarId, dateStr, isFromDoneCalendar, calendarColor = '') {
+  async listCalendarDayEvents(
+    calendarId,
+    dateStr,
+    isFromDoneCalendar,
+    calendarColor = '',
+    calendarSummary = ''
+  ) {
     const startOfDay = new Date(`${dateStr}T00:00:00`);
     const endOfDay = new Date(`${dateStr}T23:59:59`);
 
@@ -593,6 +601,7 @@ class GoogleCalendarSync {
         eventType: typeof item.eventType === 'string' ? item.eventType : 'default',
         gcalColorId: typeof item.colorId === 'string' ? item.colorId : null,
         calendarId,
+        calendarSummary,
         calendarColor,
         isFromDoneCalendar,
       });
@@ -626,7 +635,13 @@ class GoogleCalendarSync {
 
     const settled = await Promise.allSettled(
       targetCalendars.map((cal) =>
-        this.listCalendarDayEvents(cal.id, dateStr, cal.isDoneCalendar, cal.backgroundColor)
+        this.listCalendarDayEvents(
+          cal.id,
+          dateStr,
+          cal.isDoneCalendar,
+          cal.backgroundColor,
+          cal.summary
+        )
       )
     );
 

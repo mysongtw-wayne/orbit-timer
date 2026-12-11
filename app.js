@@ -3462,6 +3462,26 @@ function updateGcalUi() {
 }
 
 /**
+ * 依日曆名稱與任務標題自動決定專屬類別顏色：
+ * - 目標／推進 → 黃色 (#eab308)
+ * - 用餐／休息 → 綠色 (#22c55e)
+ * @param {string} title
+ * @param {string} calendarSummary
+ * @param {string} fallbackColor
+ * @returns {string}
+ */
+function resolveCategoryColor(title, calendarSummary, fallbackColor) {
+  const haystack = `${calendarSummary || ''} ${title || ''}`;
+  if (/目標|推進/.test(haystack)) {
+    return '#eab308';
+  }
+  if (/用餐|吃飯|早餐|午餐|晚餐|宵夜|休息|午休|小睡/.test(haystack)) {
+    return '#22c55e';
+  }
+  return fallbackColor;
+}
+
+/**
  * 從 Google 日曆拉取指定日期事件（作為唯一資料來源，不混入單機任務）
  * @param {boolean} [silent=false]
  */
@@ -3478,7 +3498,8 @@ async function pullFromGoogleCalendar(silent = false) {
       const savedMeta = taskMetaMap[ev.gcalEventId];
       const isDone = Boolean(ev.isFromDoneCalendar) || hasDonePrefix(ev.title);
       const cleanTitle = stripDoneFormatting(ev.title);
-      const color = ev.calendarColor || (savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length]);
+      const baseColor = ev.calendarColor || (savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length]);
+      const color = resolveCategoryColor(cleanTitle, ev.calendarSummary || '', baseColor);
       const origGcalColorId =
         savedMeta?.origGcalColorId !== undefined
           ? savedMeta.origGcalColorId
