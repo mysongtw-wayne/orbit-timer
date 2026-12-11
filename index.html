@@ -116,7 +116,7 @@
         <div class="schedule-header">
           <div class="schedule-header__top">
             <div class="schedule-header__date" id="scheduleDateLabel">今日行程</div>
-            <span class="task-counter" id="scheduleTaskCounter">0 項行程</span>
+            <div class="schedule-allday-list" id="scheduleAllDayList" aria-label="當日全日行程" hidden></div>
           </div>
         </div>
 
@@ -220,6 +220,32 @@
           </div>
         </div>
 
+        <!-- 任務框下方、螢幕防休眠上方：目標推進統計（日／週／月／總） -->
+        <section class="goal-stats-card" id="goalStatsCard" aria-label="目標推進統計" hidden>
+          <div class="goal-stats-card__header">
+            <span class="goal-stats-card__title">目標推進統計</span>
+            <span class="goal-stats-card__since">12/07 起</span>
+          </div>
+          <div class="goal-stats-grid">
+            <div class="goal-stat-item">
+              <span class="goal-stat-item__label">日</span>
+              <span class="goal-stat-item__value" id="goalStatDay">--</span>
+            </div>
+            <div class="goal-stat-item">
+              <span class="goal-stat-item__label">週</span>
+              <span class="goal-stat-item__value" id="goalStatWeek">--</span>
+            </div>
+            <div class="goal-stat-item">
+              <span class="goal-stat-item__label">月</span>
+              <span class="goal-stat-item__value" id="goalStatMonth">--</span>
+            </div>
+            <div class="goal-stat-item">
+              <span class="goal-stat-item__label">總</span>
+              <span class="goal-stat-item__value" id="goalStatTotal">--</span>
+            </div>
+          </div>
+        </section>
+
         <!-- 任務框下方：手機／iPad 螢幕防休眠開關 -->
         <button type="button" class="wake-lock-btn" id="wakeLockToggleBtn" aria-pressed="false" title="開啟後防止手機與 iPad 自動休眠鎖定">
           <span class="wake-lock-btn__dot" aria-hidden="true"></span>
@@ -232,7 +258,7 @@
       </aside>
     </section>
 
-    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.17.4 · 2026/12/11 07:59</footer>
+    <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.18.0 · 2026/12/11 09:40</footer>
   </main>
 
   <!-- 新增／編輯待辦事項 Dialog -->

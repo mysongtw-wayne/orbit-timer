@@ -220,7 +220,12 @@ const dom = {
   scheduleTodayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleTodayBtn')),
   scheduleNextDayBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNextDayBtn')),
   scheduleNextWeekBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNextWeekBtn')),
-  scheduleTaskCounter: /** @type {HTMLElement} */ (document.getElementById('scheduleTaskCounter')),
+  scheduleAllDayList: /** @type {HTMLElement} */ (document.getElementById('scheduleAllDayList')),
+  goalStatsCard: /** @type {HTMLElement} */ (document.getElementById('goalStatsCard')),
+  goalStatDay: /** @type {HTMLElement} */ (document.getElementById('goalStatDay')),
+  goalStatWeek: /** @type {HTMLElement} */ (document.getElementById('goalStatWeek')),
+  goalStatMonth: /** @type {HTMLElement} */ (document.getElementById('goalStatMonth')),
+  goalStatTotal: /** @type {HTMLElement} */ (document.getElementById('goalStatTotal')),
   scheduleAxis: /** @type {HTMLElement} */ (document.getElementById('scheduleAxis')),
   scheduleBar: /** @type {HTMLElement} */ (document.getElementById('scheduleBar')),
   scheduleGridlines: /** @type {HTMLElement} */ (document.getElementById('scheduleGridlines')),
@@ -2370,8 +2375,9 @@ function renderScheduleDetail(task) {
       dom.scheduleDetailBadges.innerHTML = '';
       dom.scheduleDetailBadges.hidden = true;
       dom.scheduleDetailTitle.textContent = isInspectingSlot
-        ? `${minutesToTimeStr(/** @type {number} */ (state.selectedScheduleSlotMin))} 尚無安排`
-        : '尚未安排';
+        ? `${minutesToTimeStr(/** @type {number} */ (state.selectedScheduleSlotMin))} 無安排`
+        : '無安排';
+      dom.scheduleDetailTitle.classList.add('is-unscheduled');
       dom.scheduleDetailTitleBtn.disabled = true;
       dom.scheduleDetailTimeBtn.hidden = true;
       if (dom.scheduleNoteBox) dom.scheduleNoteBox.hidden = true;
@@ -2422,6 +2428,7 @@ function renderScheduleDetail(task) {
 
   renderScheduleDetailClock(task);
 
+  dom.scheduleDetailTitle.classList.remove('is-unscheduled');
   dom.scheduleDetailTitle.innerHTML = '';
   if (task.done) {
     const struckTitle = document.createElement('span');
@@ -3053,7 +3060,7 @@ function renderScheduleView() {
   });
 
   const laidOut = layoutOverlappingScheduleItems(rawItems);
-  dom.scheduleTaskCounter.textContent = `${laidOut.length} 項行程`;
+  renderAllDayEvents();
 
   // 預設自動連結目前時間的任務（含剛標記完成仍在該時段內者）；若檢視空白時段則保持空白
   const hasSelected = laidOut.some((item) => item.task.id === state.selectedScheduleTaskId);
@@ -3461,6 +3468,71 @@ function updateGcalUi() {
   dom.gcalConnectBtn.textContent = connected ? '重新授權' : '連結 Google 帳號';
 }
 
+/** @type {Record<string, Array<{ title: string, color: string, calendarSummary: string }>>} */
+const allDayEventsByDate = {};
+
+/**
+ * 渲染任務框上方右邊的當日「全日行程」標籤（取代原本幾項行程）
+ */
+function renderAllDayEvents() {
+  if (!dom.scheduleAllDayList) return;
+  const items = allDayEventsByDate[state.selectedDate] || [];
+  dom.scheduleAllDayList.innerHTML = '';
+  if (items.length === 0) {
+    dom.scheduleAllDayList.hidden = true;
+    return;
+  }
+  dom.scheduleAllDayList.hidden = false;
+  for (const item of items) {
+    const pill = document.createElement('span');
+    pill.className = 'schedule-allday-pill';
+    pill.style.setProperty('--allday-color', item.color || '#38bdf8');
+    pill.title = item.calendarSummary ? `${item.calendarSummary}｜${item.title}` : item.title;
+
+    const dot = document.createElement('span');
+    dot.className = 'schedule-allday-pill__dot';
+    const text = document.createElement('span');
+    text.textContent = item.title;
+    pill.append(dot, text);
+    dom.scheduleAllDayList.appendChild(pill);
+  }
+}
+
+/**
+ * 將分鐘數格式化為精簡的統計時數（例如 1.5h、2h、45m、0h）
+ * @param {number} mins
+ * @returns {string}
+ */
+function formatGoalStatMinutes(mins) {
+  const safe = Math.max(0, Math.round(mins));
+  if (safe === 0) return '0h';
+  if (safe < 60) return `${safe}m`;
+  const hours = safe / 60;
+  const rounded = Math.round(hours * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}h`;
+}
+
+/**
+ * 背景拉取並更新「目標推進統計」（日／週／月／總，自 2026/12/07 起）
+ */
+async function refreshGoalStats() {
+  if (!dom.goalStatsCard) return;
+  if (!gcal?.isConnected() || typeof gcal.fetchGoalProgressStats !== 'function') {
+    dom.goalStatsCard.hidden = true;
+    return;
+  }
+  dom.goalStatsCard.hidden = false;
+  try {
+    const stats = await gcal.fetchGoalProgressStats(state.selectedDate, '2026-12-07');
+    if (dom.goalStatDay) dom.goalStatDay.textContent = formatGoalStatMinutes(stats.dayMin);
+    if (dom.goalStatWeek) dom.goalStatWeek.textContent = formatGoalStatMinutes(stats.weekMin);
+    if (dom.goalStatMonth) dom.goalStatMonth.textContent = formatGoalStatMinutes(stats.monthMin);
+    if (dom.goalStatTotal) dom.goalStatTotal.textContent = formatGoalStatMinutes(stats.totalMin);
+  } catch {
+    // 忽略背景統計錯誤，保留上次顯示值
+  }
+}
+
 /**
  * 依日曆名稱與任務標題自動決定專屬類別顏色：
  * - 目標／推進 → 黃色 (#eab308)
@@ -3492,6 +3564,9 @@ async function pullFromGoogleCalendar(silent = false) {
 
   try {
     const events = await gcal.listDayEvents(state.selectedDate);
+    if (typeof gcal.getLastAllDayEvents === 'function') {
+      allDayEventsByDate[state.selectedDate] = gcal.getLastAllDayEvents();
+    }
 
     /** @type {OrbitTask[]} */
     const syncedTasks = events.map((/** @type {any} */ ev, /** @type {number} */ idx) => {
@@ -3535,6 +3610,7 @@ async function pullFromGoogleCalendar(silent = false) {
 
     renderTasks();
     updateClockDisplay();
+    refreshGoalStats();
     if (!silent) {
       showToast(`已從 Google 日曆同步 ${syncedTasks.length} 筆行程`);
     }

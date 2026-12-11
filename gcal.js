@@ -72,6 +72,8 @@ class GoogleCalendarSync {
     this.doneCalendarId = null;
     /** @type {GCalCalendarInfo[]} */
     this.calendars = [];
+    /** @type {Array<{ title: string, color: string, calendarSummary: string }>} */
+    this.lastAllDayEvents = [];
 
     this.consumeRedirectHash();
     this.restoreToken();
@@ -395,6 +397,15 @@ class GoogleCalendarSync {
     this.clearToken(true);
     this.doneCalendarId = null;
     this.calendars = [];
+    this.lastAllDayEvents = [];
+  }
+
+  /**
+   * 取得最近一次拉取當日行程時同步抓到的全天行程
+   * @returns {Array<{ title: string, color: string, calendarSummary: string }>}
+   */
+  getLastAllDayEvents() {
+    return this.lastAllDayEvents;
   }
 
   /**
@@ -548,13 +559,13 @@ class GoogleCalendarSync {
   }
 
   /**
-   * 從單一日曆拉取指定日期的具時間區間行程
+   * 從單一日曆拉取指定日期的具時間區間行程與全天行程
    * @param {string} calendarId
    * @param {string} dateStr
    * @param {boolean} isFromDoneCalendar
    * @param {string} [calendarColor='']
    * @param {string} [calendarSummary='']
-   * @returns {Promise<GCalSimpleEvent[]>}
+   * @returns {Promise<{ timed: GCalSimpleEvent[], allDay: Array<{ id: string, title: string, color: string, calendarSummary: string }> }>}
    */
   async listCalendarDayEvents(
     calendarId,
@@ -571,7 +582,7 @@ class GoogleCalendarSync {
       timeMax: endOfDay.toISOString(),
       singleEvents: 'true',
       orderBy: 'startTime',
-      maxResults: '40',
+      maxResults: '50',
     });
 
     const url = `${GCAL_API_ROOT}/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`;
@@ -579,9 +590,25 @@ class GoogleCalendarSync {
     const items = Array.isArray(data?.items) ? data.items : [];
 
     /** @type {GCalSimpleEvent[]} */
-    const result = [];
+    const timed = [];
+    /** @type {Array<{ id: string, title: string, color: string, calendarSummary: string }>} */
+    const allDay = [];
+
     for (const item of items) {
       if (item.status === 'cancelled') continue;
+
+      if (item.start?.date && item.end?.date) {
+        if (item.start.date <= dateStr && dateStr < item.end.date) {
+          allDay.push({
+            id: `${calendarId}:${item.id}`,
+            title: item.summary || '（無標題全天行程）',
+            color: calendarColor || '#38bdf8',
+            calendarSummary,
+          });
+        }
+        continue;
+      }
+
       if (!item.start?.dateTime || !item.end?.dateTime) continue;
 
       const s = new Date(item.start.dateTime);
@@ -590,7 +617,7 @@ class GoogleCalendarSync {
       const endTime = `${String(e.getHours()).padStart(2, '0')}:${String(e.getMinutes()).padStart(2, '0')}`;
       const diffMins = Math.max(5, Math.round((e.getTime() - s.getTime()) / 60000));
 
-      result.push({
+      timed.push({
         gcalEventId: item.id,
         title: item.summary || '（無標題行程）',
         startTime,
@@ -606,30 +633,40 @@ class GoogleCalendarSync {
         isFromDoneCalendar,
       });
     }
-    return result;
+    return { timed, allDay };
   }
 
   /**
-   * 取得指定日期的所有具時間區間的行程（合併所有已勾選日曆與「已完成」日曆）
+   * 取得目前啟用同步的目標日曆清單
+   * @returns {Promise<GCalCalendarInfo[]>}
+   */
+  async getTargetCalendars() {
+    const calendars = await this.listCalendars(false);
+    const savedSelected = this.getSelectedCalendarIds();
+    return savedSelected
+      ? calendars.filter((c) => savedSelected.includes(c.id))
+      : calendars.filter((c) => c.selected || c.primary || c.isDoneCalendar);
+  }
+
+  /**
+   * 取得指定日期的所有具時間區間的行程（合併所有已勾選日曆與「已完成」日曆），並同步記錄當日全天行程
    * @param {string} dateStr - YYYY-MM-DD
    * @returns {Promise<GCalSimpleEvent[]>}
    */
   async listDayEvents(dateStr) {
     /** @type {GCalCalendarInfo[]} */
-    let calendars = [];
+    let targetCalendars = [];
     try {
-      calendars = await this.listCalendars(false);
+      targetCalendars = await this.getTargetCalendars();
     } catch {
       // 若尚未重新授權 calendarList 權限，先優雅退回只讀取主日曆
-      return this.listCalendarDayEvents('primary', dateStr, false, '');
+      const fallback = await this.listCalendarDayEvents('primary', dateStr, false, '', '');
+      this.lastAllDayEvents = fallback.allDay;
+      return fallback.timed;
     }
 
-    const savedSelected = this.getSelectedCalendarIds();
-    const targetCalendars = savedSelected
-      ? calendars.filter((c) => savedSelected.includes(c.id))
-      : calendars.filter((c) => c.selected || c.primary || c.isDoneCalendar);
-
     if (targetCalendars.length === 0) {
+      this.lastAllDayEvents = [];
       return [];
     }
 
@@ -645,20 +682,136 @@ class GoogleCalendarSync {
       )
     );
 
-    const seen = new Set();
+    const seenTimed = new Set();
+    const seenAllDay = new Set();
     /** @type {GCalSimpleEvent[]} */
     const combined = [];
+    /** @type {Array<{ title: string, color: string, calendarSummary: string }>} */
+    const allDayList = [];
+
     for (const outcome of settled) {
       if (outcome.status !== 'fulfilled') continue;
-      for (const ev of outcome.value) {
+      for (const ev of outcome.value.timed) {
         const key = `${ev.calendarId}:${ev.gcalEventId}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
+        if (seenTimed.has(key)) continue;
+        seenTimed.add(key);
         combined.push(ev);
+      }
+      for (const ad of outcome.value.allDay) {
+        if (seenAllDay.has(ad.id)) continue;
+        seenAllDay.add(ad.id);
+        allDayList.push({
+          title: ad.title,
+          color: ad.color,
+          calendarSummary: ad.calendarSummary,
+        });
       }
     }
     combined.sort((a, b) => a.startTime.localeCompare(b.startTime));
+    this.lastAllDayEvents = allDayList;
     return combined;
+  }
+
+  /**
+   * 統計所有已勾選日曆中「目標推進」排定總時長（日／週／月／累計）
+   * @param {string} referenceDateStr - YYYY-MM-DD
+   * @param {string} [cumulativeStartStr='2026-12-07']
+   * @returns {Promise<{ dayMin: number, weekMin: number, monthMin: number, totalMin: number }>}
+   */
+  async fetchGoalProgressStats(referenceDateStr, cumulativeStartStr = '2026-12-07') {
+    const refDate = new Date(`${referenceDateStr}T12:00:00`);
+    const fmtDate = (/** @type {Date} */ d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    // 本週（週一至週日）
+    const dayOfWeek = refDate.getDay(); // 0=日, 1=一...
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const weekStartDate = new Date(refDate);
+    weekStartDate.setDate(refDate.getDate() + mondayOffset);
+    const weekEndDate = new Date(weekStartDate);
+    weekEndDate.setDate(weekStartDate.getDate() + 6);
+    const weekStartStr = fmtDate(weekStartDate);
+    const weekEndStr = fmtDate(weekEndDate);
+
+    // 本月（1 號至月底）
+    const monthStartStr = `${referenceDateStr.slice(0, 7)}-01`;
+    const monthEndDate = new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0);
+    const monthEndStr = fmtDate(monthEndDate);
+
+    const rangeStartStr = [cumulativeStartStr, weekStartStr, monthStartStr].sort()[0];
+    const rangeEndStr = [referenceDateStr, weekEndStr, monthEndStr].sort().pop() || referenceDateStr;
+
+    /** @type {GCalCalendarInfo[]} */
+    let targetCalendars = [];
+    try {
+      targetCalendars = await this.getTargetCalendars();
+    } catch {
+      targetCalendars = [
+        {
+          id: 'primary',
+          summary: '',
+          backgroundColor: '#eab308',
+          primary: true,
+          selected: true,
+          accessRole: 'owner',
+          isDoneCalendar: false,
+        },
+      ];
+    }
+
+    const timeMin = new Date(`${rangeStartStr}T00:00:00`).toISOString();
+    const timeMax = new Date(`${rangeEndStr}T23:59:59`).toISOString();
+
+    const settled = await Promise.allSettled(
+      targetCalendars.map(async (cal) => {
+        const params = new URLSearchParams({
+          timeMin,
+          timeMax,
+          singleEvents: 'true',
+          orderBy: 'startTime',
+          maxResults: '250',
+        });
+        const url = `${GCAL_API_ROOT}/calendars/${encodeURIComponent(cal.id)}/events?${params.toString()}`;
+        const data = await this.apiRequest(url);
+        const items = Array.isArray(data?.items) ? data.items : [];
+        return { cal, items };
+      })
+    );
+
+    let dayMin = 0;
+    let weekMin = 0;
+    let monthMin = 0;
+    let totalMin = 0;
+    const seen = new Set();
+
+    for (const outcome of settled) {
+      if (outcome.status !== 'fulfilled') continue;
+      const { cal, items } = outcome.value;
+      for (const item of items) {
+        if (item.status === 'cancelled') continue;
+        if (!item.start?.dateTime || !item.end?.dateTime) continue;
+
+        const key = `${cal.id}:${item.id}:${item.start.dateTime}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const haystack = `${cal.summary || ''} ${item.summary || ''}`;
+        if (!/目標|推進/.test(haystack)) continue;
+
+        const s = new Date(item.start.dateTime);
+        const e = new Date(item.end.dateTime);
+        const mins = Math.max(0, Math.round((e.getTime() - s.getTime()) / 60000));
+        if (mins <= 0) continue;
+
+        const evDateStr = fmtDate(s);
+        if (evDateStr === referenceDateStr) dayMin += mins;
+        if (evDateStr >= weekStartStr && evDateStr <= weekEndStr) weekMin += mins;
+        if (evDateStr >= monthStartStr && evDateStr <= monthEndStr) monthMin += mins;
+        if (evDateStr >= cumulativeStartStr) totalMin += mins;
+      }
+    }
+
+    return { dayMin, weekMin, monthMin, totalMin };
   }
 
   /**
