@@ -121,10 +121,6 @@
         </div>
 
         <div class="schedule-detail-card" id="scheduleDetailCard">
-          <div class="schedule-pin-bar" id="schedulePinBar" hidden>
-            <span class="schedule-pin-bar__text" id="schedulePinBarText">正在檢視其他時段</span>
-            <button type="button" class="schedule-pin-bar__btn" id="scheduleBackToNowBtn">回到現在</button>
-          </div>
           <div class="schedule-detail-content" id="scheduleDetailContent" hidden>
             <div class="schedule-detail-info" id="scheduleDetailView">
               <div class="schedule-title-row">
@@ -218,30 +214,37 @@
             <p class="schedule-detail-empty__desc" id="scheduleEmptyDesc">請先連結 Google 日曆同步今日行程，或點選右上角「新增待辦」建立時間區塊。</p>
             <button type="button" class="ctrl-btn ctrl-btn--primary" id="scheduleEmptyActionBtn">連結 Google 日曆</button>
           </div>
+
+          <button type="button" class="schedule-back-now-btn" id="scheduleBackToNowBtn" hidden>回到現在</button>
         </div>
 
-        <!-- 任務框下方、螢幕防休眠上方：目標推進統計（日／週／月／總） -->
+        <!-- 任務框下方、螢幕防休眠上方：目標推進統計（按鍵顯示今日時數，點一下展開今日／本週／本月／累計） -->
         <section class="goal-stats-card" id="goalStatsCard" aria-label="目標推進統計" hidden>
-          <div class="goal-stats-card__header">
-            <span class="goal-stats-card__title">目標推進統計</span>
-            <span class="goal-stats-card__since">12/07 起</span>
-          </div>
-          <div class="goal-stats-grid">
-            <div class="goal-stat-item">
-              <span class="goal-stat-item__label">日</span>
-              <span class="goal-stat-item__value" id="goalStatDay">--</span>
-            </div>
-            <div class="goal-stat-item">
-              <span class="goal-stat-item__label">週</span>
-              <span class="goal-stat-item__value" id="goalStatWeek">--</span>
-            </div>
-            <div class="goal-stat-item">
-              <span class="goal-stat-item__label">月</span>
-              <span class="goal-stat-item__value" id="goalStatMonth">--</span>
-            </div>
-            <div class="goal-stat-item">
-              <span class="goal-stat-item__label">總</span>
-              <span class="goal-stat-item__value" id="goalStatTotal">--</span>
+          <button type="button" class="goal-stats-toggle" id="goalStatsToggleBtn" aria-expanded="false" aria-controls="goalStatsBody">
+            <span class="goal-stats-toggle__title">目標推進統計</span>
+            <span class="goal-stats-toggle__today" id="goalStatTodaySummary">今日 --</span>
+            <svg class="goal-stats-toggle__chevron icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="goal-stats-body" id="goalStatsBody" hidden>
+            <div class="goal-stats-grid">
+              <div class="goal-stat-item">
+                <span class="goal-stat-item__label">今日</span>
+                <span class="goal-stat-item__value" id="goalStatDay">--</span>
+              </div>
+              <div class="goal-stat-item">
+                <span class="goal-stat-item__label">本週</span>
+                <span class="goal-stat-item__value" id="goalStatWeek">--</span>
+              </div>
+              <div class="goal-stat-item">
+                <span class="goal-stat-item__label">本月</span>
+                <span class="goal-stat-item__value" id="goalStatMonth">--</span>
+              </div>
+              <div class="goal-stat-item">
+                <span class="goal-stat-item__label">累計</span>
+                <span class="goal-stat-item__value" id="goalStatTotal">--</span>
+              </div>
             </div>
           </div>
         </section>
@@ -256,7 +259,7 @@
           <span class="wake-lock-btn__label" id="wakeLockLabel">螢幕防休眠：OFF</span>
         </button>
 
-        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.19.0 · 2026/12/11 20:24</footer>
+        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.19.1 · 2026/12/11 20:42</footer>
       </aside>
     </section>
   </main>

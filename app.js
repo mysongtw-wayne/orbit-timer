@@ -222,6 +222,9 @@ const dom = {
   scheduleNextWeekBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNextWeekBtn')),
   scheduleAllDayList: /** @type {HTMLElement} */ (document.getElementById('scheduleAllDayList')),
   goalStatsCard: /** @type {HTMLElement} */ (document.getElementById('goalStatsCard')),
+  goalStatsToggleBtn: /** @type {HTMLButtonElement} */ (document.getElementById('goalStatsToggleBtn')),
+  goalStatsBody: /** @type {HTMLElement} */ (document.getElementById('goalStatsBody')),
+  goalStatTodaySummary: /** @type {HTMLElement} */ (document.getElementById('goalStatTodaySummary')),
   goalStatDay: /** @type {HTMLElement} */ (document.getElementById('goalStatDay')),
   goalStatWeek: /** @type {HTMLElement} */ (document.getElementById('goalStatWeek')),
   goalStatMonth: /** @type {HTMLElement} */ (document.getElementById('goalStatMonth')),
@@ -232,8 +235,6 @@ const dom = {
   scheduleBlocks: /** @type {HTMLElement} */ (document.getElementById('scheduleBlocks')),
   scheduleNowLine: /** @type {HTMLElement} */ (document.getElementById('scheduleNowLine')),
   scheduleDetailCard: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailCard')),
-  schedulePinBar: /** @type {HTMLElement} */ (document.getElementById('schedulePinBar')),
-  schedulePinBarText: /** @type {HTMLElement} */ (document.getElementById('schedulePinBarText')),
   scheduleBackToNowBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleBackToNowBtn')),
   scheduleDetailContent: /** @type {HTMLElement} */ (document.getElementById('scheduleDetailContent')),
   scheduleClockSvg: /** @type {SVGSVGElement} */ (document.getElementById('scheduleClockSvg')),
@@ -2485,29 +2486,13 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
 function renderScheduleDetail(task) {
   if (!dom.scheduleDetailCard) return;
 
-  // 控制頂部「回到今天／回到現在」提示列：非今日時顯示「回到今天」，今日檢視其他時段時顯示「回到現在」
-  if (dom.schedulePinBar) {
+  // 控制任務框底部的「回到現在／回到今天」按鈕（移至標記完成下方，不再顯示「正在檢視…」提示列）
+  if (dom.scheduleBackToNowBtn) {
     const isNotToday = state.selectedDate !== getTodayDateStr();
-    const isInspectingOther = isNotToday || state.scheduleSelectionPinned;
-    dom.schedulePinBar.hidden = !isInspectingOther;
-    if (isInspectingOther) {
-      if (isNotToday) {
-        dom.schedulePinBarText.textContent = `正在檢視 ${state.selectedDate.replace(/-/g, '/')}`;
-        if (dom.scheduleBackToNowBtn) {
-          dom.scheduleBackToNowBtn.textContent = '回到今天';
-        }
-      } else {
-        if (state.selectedScheduleSlotMin !== null) {
-          dom.schedulePinBarText.textContent = `正在檢視 ${minutesToTimeStr(state.selectedScheduleSlotMin)} 時段`;
-        } else if (task) {
-          dom.schedulePinBarText.textContent = `正在檢視 ${task.startTime}–${task.endTime}`;
-        } else {
-          dom.schedulePinBarText.textContent = '正在檢視其他時段';
-        }
-        if (dom.scheduleBackToNowBtn) {
-          dom.scheduleBackToNowBtn.textContent = '回到現在';
-        }
-      }
+    const shouldShow = isNotToday || state.scheduleSelectionPinned;
+    dom.scheduleBackToNowBtn.hidden = !shouldShow;
+    if (shouldShow) {
+      dom.scheduleBackToNowBtn.textContent = isNotToday ? '回到今天' : '回到現在';
     }
   }
 
@@ -3676,7 +3661,9 @@ async function refreshGoalStats() {
   dom.goalStatsCard.hidden = false;
   try {
     const stats = await gcal.fetchGoalProgressStats(state.selectedDate, '2026-12-07');
-    if (dom.goalStatDay) dom.goalStatDay.textContent = formatGoalStatMinutes(stats.dayMin);
+    const dayStr = formatGoalStatMinutes(stats.dayMin);
+    if (dom.goalStatTodaySummary) dom.goalStatTodaySummary.textContent = `今日 ${dayStr}`;
+    if (dom.goalStatDay) dom.goalStatDay.textContent = dayStr;
     if (dom.goalStatWeek) dom.goalStatWeek.textContent = formatGoalStatMinutes(stats.weekMin);
     if (dom.goalStatMonth) dom.goalStatMonth.textContent = formatGoalStatMinutes(stats.monthMin);
     if (dom.goalStatTotal) dom.goalStatTotal.textContent = formatGoalStatMinutes(stats.totalMin);
@@ -4402,6 +4389,15 @@ function bindEvents() {
   dom.scheduleToggleDoneBtn.addEventListener('click', () => {
     if (!state.selectedScheduleTaskId) return;
     toggleTaskDone(state.selectedScheduleTaskId);
+  });
+
+  // 任務框下方：目標推進統計點擊展開／收合
+  dom.goalStatsToggleBtn?.addEventListener('click', () => {
+    if (!dom.goalStatsCard || !dom.goalStatsBody) return;
+    const expanded = dom.goalStatsBody.hidden;
+    dom.goalStatsBody.hidden = !expanded;
+    dom.goalStatsCard.classList.toggle('is-expanded', expanded);
+    dom.goalStatsToggleBtn.setAttribute('aria-expanded', String(expanded));
   });
 
   // 任務框下方：手機／iPad 螢幕防休眠開關
