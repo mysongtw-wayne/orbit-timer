@@ -4101,7 +4101,7 @@ body {
   }
 
   .schedule-clock-wrap {
-    width: min(100%, 270px, 34dvh);
+    width: min(100%, 338px, 43dvh);
     aspect-ratio: 1;
     height: auto;
   }
