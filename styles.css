@@ -2832,6 +2832,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: visible;
+  cursor: pointer;
 }
 
 .schedule-clock__ring {
@@ -4149,6 +4150,97 @@ body {
     padding: 7px 12px;
     font-size: 0.92rem;
   }
+}
+
+/* 極簡專注畫面：點擊時鐘進入（僅保留日期列、任務名稱、剩餘時間、放大置中時鐘），再點恢復 */
+body.is-clock-focus .topbar,
+body.is-clock-focus .schedule-timeline-col,
+body.is-clock-focus .schedule-connector-svg,
+body.is-clock-focus .schedule-note-collapsible,
+body.is-clock-focus .schedule-external-link,
+body.is-clock-focus .schedule-detail-actions,
+body.is-clock-focus .schedule-back-now-btn,
+body.is-clock-focus .goal-stats-card,
+body.is-clock-focus .wake-lock-btn,
+body.is-clock-focus .app-footer,
+body.is-clock-focus .overdue-banner,
+body.is-clock-focus .schedule-inline-form {
+  display: none !important;
+}
+
+body.is-clock-focus .workspace {
+  min-height: 100dvh;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.is-clock-focus .schedule-stage {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 720px;
+  padding: 0;
+  gap: 0;
+  align-items: center;
+  justify-items: center;
+}
+
+body.is-clock-focus .schedule-detail-col {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+body.is-clock-focus .schedule-header__date,
+body.is-clock-focus .schedule-allday-pill {
+  font-size: clamp(1rem, 2.5vmin, 1.38rem);
+}
+
+body.is-clock-focus .schedule-detail-card {
+  width: 100%;
+  flex: 0 1 auto;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+  gap: 6px;
+}
+
+body.is-clock-focus .schedule-detail-card::before {
+  display: none;
+}
+
+body.is-clock-focus .schedule-detail-content,
+body.is-clock-focus .schedule-detail-info {
+  gap: 6px;
+  align-items: center;
+}
+
+body.is-clock-focus .schedule-detail-title {
+  font-size: clamp(1.45rem, 4.2vmin, 2.4rem);
+}
+
+body.is-clock-focus .schedule-detail-title.is-unscheduled {
+  font-size: clamp(1.2rem, 3.4vmin, 1.9rem);
+}
+
+body.is-clock-focus .schedule-detail-remaining,
+body.is-clock-focus .schedule-remaining__label,
+body.is-clock-focus .schedule-remaining__time,
+body.is-clock-focus .schedule-remaining__status {
+  font-size: clamp(1.05rem, 2.8vmin, 1.55rem);
+}
+
+body.is-clock-focus .schedule-clock-wrap {
+  width: min(86vw, 66dvh, 520px);
+  aspect-ratio: 1;
+  height: auto;
+  margin: 4px 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1821,9 +1821,56 @@ function renderScheduleDetailClock(task) {
   ring.setAttribute('r', String(dialR));
   svg.appendChild(ring);
 
-  // 2. 只繪製目前顯示任務的扇形色塊（fill 0.41 / stroke 0.62）＋外圍預排分鐘圓環
+  // 2. 鐘面內任務顯示（不遮擋 1–12 數字，60 格刻度疊畫於上層）：
+  //    - 其他非現在任務（依中午 12 點切分 06:00–18:00 或 12:00–22:00）：沿內框畫細弧線
+  //    - 目前顯示任務：沿內框畫寬弧形色帶（r = dialR - 12 至 dialR - 1）＋外圍預排／剩餘分鐘圓環
   /** @type {Set<number>} */
   const activeHours = new Set();
+
+  const isAfternoonOrEvening = new Date().getHours() >= 12;
+  const clockWindowStartMin = isAfternoonOrEvening ? 720 : SCHEDULE_START_MIN; // 12:00 或 06:00
+  const clockWindowEndMin = isAfternoonOrEvening ? SCHEDULE_END_MIN : 1080;   // 22:00 或 18:00
+  const thinArcR = dialR - 2.5;
+
+  // 2a. 其他非現在任務：細弧線沿時鐘內框呈現
+  for (const t of state.tasks) {
+    if (task && t.id === task.id) continue;
+    const s = parseTimeToMinutes(t.startTime);
+    const e = parseTimeToMinutes(t.endTime);
+    if (s === null || e === null) continue;
+
+    const eAdj = e <= s ? (e === 0 ? 1440 : e + 1440) : e;
+    const cStart = Math.max(s, clockWindowStartMin);
+    const cEnd = Math.min(eAdj, clockWindowEndMin);
+    if (cEnd <= cStart) continue;
+
+    const segDur = Math.max(1, cEnd - cStart);
+    const segStartDeg = ((cStart % 720) / 720) * 360;
+    const segSweepDeg = Math.min(segDur, 720) * 0.5;
+
+    if (segSweepDeg >= 359.5) {
+      const thinCircle = document.createElementNS(ns, 'circle');
+      thinCircle.setAttribute('class', 'schedule-clock__other-arc');
+      thinCircle.setAttribute('cx', String(cx));
+      thinCircle.setAttribute('cy', String(cy));
+      thinCircle.setAttribute('r', thinArcR.toFixed(2));
+      thinCircle.setAttribute('fill', 'none');
+      thinCircle.setAttribute('stroke', t.color);
+      thinCircle.setAttribute('stroke-opacity', '0.72');
+      thinCircle.setAttribute('stroke-width', '2.8');
+      svg.appendChild(thinCircle);
+    } else {
+      const thinArc = document.createElementNS(ns, 'path');
+      thinArc.setAttribute('class', 'schedule-clock__other-arc');
+      thinArc.setAttribute('d', buildArcPath(thinArcR, segStartDeg, segSweepDeg));
+      thinArc.setAttribute('fill', 'none');
+      thinArc.setAttribute('stroke', t.color);
+      thinArc.setAttribute('stroke-opacity', '0.72');
+      thinArc.setAttribute('stroke-width', '2.8');
+      thinArc.setAttribute('stroke-linecap', 'butt');
+      svg.appendChild(thinArc);
+    }
+  }
 
   if (task) {
     const rawStart = parseTimeToMinutes(task.startTime);
@@ -1836,45 +1883,49 @@ function renderScheduleDetailClock(task) {
       activeHours.add(startH12);
       activeHours.add(endH12);
 
-      // 2a. 鐘面內扇形（只畫目前這一個任務，不透明度再提高 50%）
-      const sectorR = dialR - 1;
+      // 2b. 目前任務：沿時鐘邊框內側的弧形帶狀（r = dialR - 12 至 dialR - 1，不擋住 1–12 數字）
+      const bandOuterR = dialR - 1;
+      const bandInnerR = dialR - 12;
       const startDeg = ((rawStart % 720) / 720) * 360;
       const sweepDeg = Math.min(durMin, 720) * 0.5;
       const endDeg = startDeg + sweepDeg;
 
       if (sweepDeg >= 359.5) {
-        const fullCircle = document.createElementNS(ns, 'circle');
-        fullCircle.setAttribute('class', 'schedule-clock__sector');
-        fullCircle.setAttribute('cx', String(cx));
-        fullCircle.setAttribute('cy', String(cy));
-        fullCircle.setAttribute('r', String(sectorR));
-        fullCircle.setAttribute('fill', task.color);
-        fullCircle.setAttribute('fill-opacity', '0.41');
-        fullCircle.setAttribute('stroke', task.color);
-        fullCircle.setAttribute('stroke-opacity', '0.62');
-        fullCircle.setAttribute('stroke-width', '2.2');
-        svg.appendChild(fullCircle);
+        const midR = (bandOuterR + bandInnerR) / 2;
+        const fullRing = document.createElementNS(ns, 'circle');
+        fullRing.setAttribute('class', 'schedule-clock__sector');
+        fullRing.setAttribute('cx', String(cx));
+        fullRing.setAttribute('cy', String(cy));
+        fullRing.setAttribute('r', midR.toFixed(2));
+        fullRing.setAttribute('fill', 'none');
+        fullRing.setAttribute('stroke', task.color);
+        fullRing.setAttribute('stroke-opacity', '0.45');
+        fullRing.setAttribute('stroke-width', String(bandOuterR - bandInnerR));
+        svg.appendChild(fullRing);
       } else {
-        const p1 = pt(sectorR, startDeg);
-        const p2 = pt(sectorR, endDeg);
+        const po1 = pt(bandOuterR, startDeg);
+        const po2 = pt(bandOuterR, endDeg);
+        const pi2 = pt(bandInnerR, endDeg);
+        const pi1 = pt(bandInnerR, startDeg);
         const largeArc = sweepDeg > 180 ? 1 : 0;
         const d = [
-          `M ${cx} ${cy}`,
-          `L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
-          `A ${sectorR} ${sectorR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+          `M ${po1.x.toFixed(2)} ${po1.y.toFixed(2)}`,
+          `A ${bandOuterR} ${bandOuterR} 0 ${largeArc} 1 ${po2.x.toFixed(2)} ${po2.y.toFixed(2)}`,
+          `L ${pi2.x.toFixed(2)} ${pi2.y.toFixed(2)}`,
+          `A ${bandInnerR} ${bandInnerR} 0 ${largeArc} 0 ${pi1.x.toFixed(2)} ${pi1.y.toFixed(2)}`,
           'Z',
         ].join(' ');
 
-        const sector = document.createElementNS(ns, 'path');
-        sector.setAttribute('class', 'schedule-clock__sector');
-        sector.setAttribute('d', d);
-        sector.setAttribute('fill', task.color);
-        sector.setAttribute('fill-opacity', '0.41');
-        sector.setAttribute('stroke', task.color);
-        sector.setAttribute('stroke-opacity', '0.62');
-        sector.setAttribute('stroke-width', '2.2');
-        sector.setAttribute('stroke-linejoin', 'round');
-        svg.appendChild(sector);
+        const band = document.createElementNS(ns, 'path');
+        band.setAttribute('class', 'schedule-clock__sector');
+        band.setAttribute('d', d);
+        band.setAttribute('fill', task.color);
+        band.setAttribute('fill-opacity', '0.41');
+        band.setAttribute('stroke', task.color);
+        band.setAttribute('stroke-opacity', '0.62');
+        band.setAttribute('stroke-width', '1.6');
+        band.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(band);
       }
 
       // 2b. 時鐘外框外圍：預排總分鐘半透明圓環（滿 1 小時畫內圈完整圓，不足 1 小時畫最外圈弧線）
@@ -4391,6 +4442,22 @@ function bindEvents() {
   dom.scheduleToggleDoneBtn.addEventListener('click', () => {
     if (!state.selectedScheduleTaskId) return;
     toggleTaskDone(state.selectedScheduleTaskId);
+  });
+
+  // 點擊時鐘：切換極簡專注畫面（僅顯示日期列、任務名稱、剩餘時間、放大時鐘），再點一下恢復
+  dom.scheduleClockSvg?.addEventListener('click', () => {
+    const entering = !document.body.classList.contains('is-clock-focus');
+    document.body.classList.toggle('is-clock-focus', entering);
+    if (!entering) {
+      window.requestAnimationFrame(renderScheduleConnector);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('is-clock-focus')) {
+      document.body.classList.remove('is-clock-focus');
+      window.requestAnimationFrame(renderScheduleConnector);
+    }
   });
 
   // 任務框下方：目標推進統計點擊展開／收合
