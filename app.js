@@ -2516,7 +2516,7 @@ function renderScheduleDetail(task) {
         : '無安排';
       dom.scheduleDetailTitle.classList.add('is-unscheduled');
       dom.scheduleDetailTitleBtn.disabled = true;
-      dom.scheduleDetailTimeBtn.hidden = true;
+      if (dom.scheduleDetailTimeBtn) dom.scheduleDetailTimeBtn.hidden = true;
       if (dom.scheduleNoteBox) dom.scheduleNoteBox.hidden = true;
       state.noteExpanded = false;
       state.noteExpandedTaskId = null;
@@ -2551,7 +2551,7 @@ function renderScheduleDetail(task) {
   dom.scheduleDetailEmpty.hidden = true;
   dom.scheduleDetailContent.hidden = false;
   dom.scheduleDetailTitleBtn.disabled = false;
-  dom.scheduleDetailTimeBtn.hidden = false;
+  if (dom.scheduleDetailTimeBtn) dom.scheduleDetailTimeBtn.hidden = false;
   if (dom.scheduleNoteBox) dom.scheduleNoteBox.hidden = false;
   if (state.noteExpandedTaskId !== task.id) {
     state.noteExpanded = false;
@@ -2577,12 +2577,14 @@ function renderScheduleDetail(task) {
   }
 
   dom.scheduleNoteBtn.classList.toggle('is-done', Boolean(task.done));
-  const plannedHrs = Math.floor(task.minutes / 60);
-  const plannedRemMins = task.minutes % 60;
-  const plannedText = plannedHrs > 0
-    ? (plannedRemMins > 0 ? `${plannedHrs} 小時 ${plannedRemMins} 分` : `${plannedHrs} 小時`)
-    : `${plannedRemMins} 分`;
-  dom.scheduleDetailTime.textContent = `預排 ${plannedText}`;
+  if (dom.scheduleDetailTime) {
+    const plannedHrs = Math.floor(task.minutes / 60);
+    const plannedRemMins = task.minutes % 60;
+    const plannedText = plannedHrs > 0
+      ? (plannedRemMins > 0 ? `${plannedHrs} 小時 ${plannedRemMins} 分` : `${plannedHrs} 小時`)
+      : `${plannedRemMins} 分`;
+    dom.scheduleDetailTime.textContent = `預排 ${plannedText}`;
+  }
   updateScheduleRemainingText(task);
 
   const desc = (task.description || '').trim();
@@ -4105,7 +4107,7 @@ function bindEvents() {
 
   // 一日行程詳情卡：點擊標題／時間可展開內嵌編輯；任務內容預設收合，點一下展開／收合，點鉛筆編輯
   dom.scheduleDetailTitleBtn.addEventListener('click', () => enterScheduleInlineEdit('title'));
-  dom.scheduleDetailTimeBtn.addEventListener('click', () => enterScheduleInlineEdit('time'));
+  dom.scheduleDetailTimeBtn?.addEventListener('click', () => enterScheduleInlineEdit('time'));
   if (dom.scheduleNoteToggleBtn) {
     dom.scheduleNoteToggleBtn.addEventListener('click', () => {
       state.noteExpanded = !state.noteExpanded;
