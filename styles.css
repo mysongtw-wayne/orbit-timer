@@ -3699,7 +3699,7 @@ body {
 
   .schedule-allday-pill {
     font-size: 0.96rem;
-    padding: 0 6px;
+    padding: 0;
   }
 
   .goal-stats-card {
@@ -3780,16 +3780,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 7px;
-  height: 1.15em;
-  box-sizing: border-box;
-  border-radius: 999px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: 1.32rem;
   font-weight: 700;
-  line-height: 1;
-  color: var(--text-primary);
-  background: color-mix(in srgb, var(--allday-color, #38bdf8) 20%, var(--surface-strong));
-  border: 1px solid color-mix(in srgb, var(--allday-color, #38bdf8) 46%, var(--border));
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--allday-color, var(--text-primary));
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
