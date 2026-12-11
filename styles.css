@@ -4088,8 +4088,13 @@ body {
   .schedule-detail-card {
     flex: 1;
     min-height: 0;
-    padding: 10px 14px 6px;
-    gap: 6px;
+    padding: 6px 12px 4px;
+    gap: 2px;
+  }
+
+  .schedule-detail-content,
+  .schedule-detail-info {
+    gap: 2px;
   }
 
   .schedule-detail-title {
@@ -4104,6 +4109,11 @@ body {
     width: min(100%, 338px, 43dvh);
     aspect-ratio: 1;
     height: auto;
+    margin: -4px 0;
+  }
+
+  .schedule-note-collapsible {
+    margin-top: 2px;
   }
 
   .schedule-note-toggle {

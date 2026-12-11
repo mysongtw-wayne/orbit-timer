@@ -1886,21 +1886,21 @@ function renderScheduleDetailClock(task) {
 
       /** @type {number[]} */
       const radii = [];
-      let strokeW = 5.2;
+      let strokeW = 3.6;
       if (ringCount === 1) {
-        strokeW = 5.2;
-        radii.push(dialR + 7);
+        strokeW = 3.6;
+        radii.push(dialR + 5.5);
       } else if (ringCount === 2) {
-        strokeW = 4.6;
-        radii.push(dialR + 6, dialR + 13);
+        strokeW = 3.2;
+        radii.push(dialR + 5, dialR + 10.2);
       } else if (ringCount === 3) {
-        strokeW = 3.8;
-        radii.push(dialR + 5, dialR + 11, dialR + 17);
+        strokeW = 2.7;
+        radii.push(dialR + 4.5, dialR + 9, dialR + 13.5);
       } else {
-        const minR = dialR + 4.5;
-        const maxR = 107.5;
+        const minR = dialR + 4;
+        const maxR = 106;
         const step = (maxR - minR) / (ringCount - 1);
-        strokeW = Math.max(2.4, Math.min(3.4, step - 1.5));
+        strokeW = Math.max(1.7, Math.min(2.4, step - 1.2));
         for (let i = 0; i < ringCount; i++) {
           radii.push(minR + i * step);
         }
