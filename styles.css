@@ -3930,8 +3930,10 @@ body {
 .app-footer {
   width: 100%;
   text-align: center;
-  padding: 4px 0 0;
-  font-size: 0.72rem;
+  padding: 0;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  line-height: 1.2;
   font-family: var(--font-mono);
   color: var(--text-muted);
   opacity: 0.78;
