@@ -2175,8 +2175,8 @@ body {
 
 .schedule-header__top {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   width: 100%;
   padding: 0 2px;
@@ -2243,8 +2243,7 @@ body {
   line-height: 1.15;
   color: var(--text-primary);
   white-space: nowrap;
-  margin-left: auto;
-  text-align: right;
+  text-align: center;
 }
 
 .schedule-header .task-counter {
@@ -3700,7 +3699,7 @@ body {
 
   .schedule-allday-pill {
     font-size: 0.96rem;
-    padding: 2px 7px;
+    padding: 0 6px;
   }
 
   .goal-stats-card {
@@ -3764,12 +3763,13 @@ body {
 
 .schedule-allday-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
   gap: 5px;
   min-width: 0;
   max-width: 55%;
+  overflow: hidden;
 }
 
 .schedule-allday-list[hidden] {
@@ -3780,11 +3780,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 0 7px;
+  height: 1.15em;
+  box-sizing: border-box;
   border-radius: 999px;
   font-size: 1.32rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1;
   color: var(--text-primary);
   background: color-mix(in srgb, var(--allday-color, #38bdf8) 20%, var(--surface-strong));
   border: 1px solid color-mix(in srgb, var(--allday-color, #38bdf8) 46%, var(--border));
