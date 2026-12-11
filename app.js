@@ -3044,7 +3044,7 @@ function renderScheduleView() {
     const y = dateObj.getFullYear();
     const m = dateObj.getMonth() + 1;
     const d = dateObj.getDate();
-    const weekdayLabel = new Intl.DateTimeFormat('zh-Hant', { weekday: 'short' }).format(dateObj);
+    const weekdayLabel = new Intl.DateTimeFormat('zh-Hant', { weekday: 'long' }).format(dateObj);
     dom.scheduleDateLabel.textContent = `${y} 年 ${m} 月 ${d} 號 ${weekdayLabel}`;
   } else {
     dom.scheduleDateLabel.textContent = state.selectedDate;

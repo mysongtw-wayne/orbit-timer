@@ -2243,6 +2243,8 @@ body {
   line-height: 1.15;
   color: var(--text-primary);
   white-space: nowrap;
+  margin-left: auto;
+  text-align: right;
 }
 
 .schedule-header .task-counter {
@@ -3481,6 +3483,10 @@ body {
     font-size: 1.1rem;
   }
 
+  .schedule-allday-pill {
+    font-size: 1.1rem;
+  }
+
   .schedule-header .task-counter {
     font-size: 0.68rem;
     padding: 2px 7px;
@@ -3693,8 +3699,8 @@ body {
   }
 
   .schedule-allday-pill {
-    font-size: 0.7rem;
-    padding: 2px 6px;
+    font-size: 0.96rem;
+    padding: 2px 7px;
   }
 
   .goal-stats-card {
@@ -3760,10 +3766,10 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 5px;
   min-width: 0;
-  max-width: 62%;
+  max-width: 55%;
 }
 
 .schedule-allday-list[hidden] {
@@ -3776,9 +3782,9 @@ body {
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 1.32rem;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.15;
   color: var(--text-primary);
   background: color-mix(in srgb, var(--allday-color, #38bdf8) 20%, var(--surface-strong));
   border: 1px solid color-mix(in srgb, var(--allday-color, #38bdf8) 46%, var(--border));
