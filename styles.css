@@ -2999,6 +2999,13 @@ body {
   opacity: 0.85;
 }
 
+.alarm-clock__minute-ray {
+  stroke: #22c55e;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.96;
+}
+
 .alarm-clock__hand--hour {
   stroke: var(--text-primary);
   stroke-width: 5.2;

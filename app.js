@@ -1832,7 +1832,7 @@ function renderScheduleDetailClock(task) {
   const isAfternoonOrEvening = new Date().getHours() >= 12;
   const clockWindowStartMin = isAfternoonOrEvening ? 720 : SCHEDULE_START_MIN; // 12:00 或 06:00
   const clockWindowEndMin = isAfternoonOrEvening ? SCHEDULE_END_MIN : 1080;   // 22:00 或 18:00
-  const thinArcR = dialR - 4;
+  const thinArcR = dialR - 3.1;
 
   // 2a. 其他非現在任務：細弧線沿時鐘內框呈現
   for (const t of state.tasks) {
@@ -1859,7 +1859,7 @@ function renderScheduleDetailClock(task) {
       thinCircle.setAttribute('fill', 'none');
       thinCircle.setAttribute('stroke', t.color);
       thinCircle.setAttribute('stroke-opacity', '0.72');
-      thinCircle.setAttribute('stroke-width', '6');
+      thinCircle.setAttribute('stroke-width', '4.2');
       svg.appendChild(thinCircle);
     } else {
       const thinArc = document.createElementNS(ns, 'path');
@@ -1868,7 +1868,7 @@ function renderScheduleDetailClock(task) {
       thinArc.setAttribute('fill', 'none');
       thinArc.setAttribute('stroke', t.color);
       thinArc.setAttribute('stroke-opacity', '0.72');
-      thinArc.setAttribute('stroke-width', '6');
+      thinArc.setAttribute('stroke-width', '4.2');
       thinArc.setAttribute('stroke-linecap', 'butt');
       svg.appendChild(thinArc);
     }
@@ -2043,6 +2043,15 @@ function renderScheduleDetailClock(task) {
   hourRay.setAttribute('x2', String(cx));
   hourRay.setAttribute('y2', String(cy - dialR));
 
+  const minuteRay = document.createElementNS(ns, 'line');
+  minuteRay.setAttribute('id', 'alarmMinuteRay');
+  minuteRay.setAttribute('class', 'alarm-clock__minute-ray');
+  minuteRay.setAttribute('x1', String(cx));
+  minuteRay.setAttribute('y1', String(cy - 64));
+  minuteRay.setAttribute('x2', String(cx));
+  minuteRay.setAttribute('y2', String(cy - 64));
+  minuteRay.setAttribute('visibility', 'hidden');
+
   const hourHand = document.createElementNS(ns, 'line');
   hourHand.setAttribute('id', 'alarmHourHand');
   hourHand.setAttribute('class', 'alarm-clock__hand alarm-clock__hand--hour');
@@ -2067,7 +2076,7 @@ function renderScheduleDetailClock(task) {
   secondHand.setAttribute('x2', String(cx));
   secondHand.setAttribute('y2', String(cy - 70));
 
-  handsGroup.append(hourRay, hourHand, minuteHand, secondHand);
+  handsGroup.append(hourRay, minuteRay, hourHand, minuteHand, secondHand);
   svg.appendChild(handsGroup);
 
   // 5. 鐘面正中央顯示太陽（白天）或月亮（晚上）圖示
@@ -2161,6 +2170,7 @@ function updateScheduleClockNowDot(now = new Date()) {
   const secDeg = s * 6;
 
   const hourRay = svg.querySelector('#alarmHourRay');
+  const minuteRay = svg.querySelector('#alarmMinuteRay');
   const hourHand = svg.querySelector('#alarmHourHand');
   const minuteHand = svg.querySelector('#alarmMinuteHand');
   const secondHand = svg.querySelector('#alarmSecondHand');
@@ -2170,8 +2180,11 @@ function updateScheduleClockNowDot(now = new Date()) {
   if (minuteHand) minuteHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} ${cx} ${cy})`);
   if (secondHand) secondHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} ${cx} ${cy})`);
 
-  // 即時更新外圍「剩餘分鐘」實心圓環（預排為底層半透明，剩餘為上層實心）
+  // 即時更新外圍「剩餘分鐘」實心圓環（預排為底層半透明，剩餘為上層實心）與分針綠色實線指標
   const remGroup = svg.querySelector('#scheduleClockMinuteRem');
+  /** @type {number | null} */
+  let activeMinuteRingR = null;
+
   if (remGroup && activeClockRingState) {
     remGroup.innerHTML = '';
     const { task, startMin, durMin, radii, strokeW, displayFullHours, hasPartialOuter } = activeClockRingState;
@@ -2182,6 +2195,7 @@ function updateScheduleClockNowDot(now = new Date()) {
         endDate.setDate(endDate.getDate() + 1);
       }
       const nowMs = now.getTime();
+      const isOngoingNow = nowMs >= startDate.getTime() && nowMs < endDate.getTime();
       let remMinFloat = 0;
       if (nowMs <= startDate.getTime()) {
         remMinFloat = durMin;
@@ -2248,6 +2262,9 @@ function updateScheduleClockNowDot(now = new Date()) {
           } else if (remMinFloat > ringLow + 0.05) {
             const segRem = remMinFloat - ringLow;
             appendSolidArc(radii[i], nowMinDeg, segRem * 6);
+            if (isOngoingNow) {
+              activeMinuteRingR = radii[i];
+            }
           }
         }
 
@@ -2257,12 +2274,34 @@ function updateScheduleClockNowDot(now = new Date()) {
           const partialLow = totalFullHours * 60;
           if (remMinFloat >= durMin - 0.02) {
             appendSolidArc(outerR, (startMin % 60) * 6, (durMin % 60) * 6);
+            if (isOngoingNow) {
+              activeMinuteRingR = outerR;
+            }
           } else if (remMinFloat > partialLow + 0.05) {
             const segRem = remMinFloat - partialLow;
             appendSolidArc(outerR, nowMinDeg, segRem * 6);
+            if (isOngoingNow) {
+              activeMinuteRingR = outerR;
+            }
           }
         }
+
+        if (isOngoingNow && activeMinuteRingR === null && displayFullHours > 0) {
+          const idx = Math.min(displayFullHours - 1, Math.max(0, Math.ceil(remMinFloat / 60) - 1));
+          activeMinuteRingR = radii[idx];
+        }
       }
+    }
+  }
+
+  if (minuteRay) {
+    if (activeMinuteRingR !== null) {
+      minuteRay.setAttribute('y1', String(cy - 64));
+      minuteRay.setAttribute('y2', (cy - activeMinuteRingR).toFixed(2));
+      minuteRay.setAttribute('transform', `rotate(${minDeg.toFixed(2)} ${cx} ${cy})`);
+      minuteRay.setAttribute('visibility', 'visible');
+    } else {
+      minuteRay.setAttribute('visibility', 'hidden');
     }
   }
 }
