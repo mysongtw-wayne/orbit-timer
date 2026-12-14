@@ -2838,7 +2838,7 @@ body {
 .schedule-clock__ring {
   fill: color-mix(in srgb, var(--surface-strong) 82%, transparent);
   stroke: light-dark(#1e293b, #ffffff);
-  stroke-width: 3.4;
+  stroke-width: 1.7;
 }
 
 /* 簡約桌上型鬧鐘外觀元件 */
@@ -3249,11 +3249,11 @@ body {
 
 .schedule-note-box {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 10px;
   color: var(--text-primary);
   font: inherit;
-  font-size: 1.23rem;
-  line-height: 1.48;
+  font-size: 0.74rem;
+  line-height: 1.44;
   text-align: left;
   display: flex;
   align-items: flex-start;
@@ -3780,8 +3780,8 @@ body {
   }
 
   .schedule-note-box {
-    padding: 8px 10px;
-    font-size: 0.96rem;
+    padding: 6px 8px;
+    font-size: 0.58rem;
     line-height: 1.38;
   }
 
@@ -4152,11 +4152,10 @@ body {
   }
 }
 
-/* 極簡專注畫面：點擊時鐘進入（僅保留日期列、任務名稱、剩餘時間、放大置中時鐘），再點恢復 */
+/* 極簡專注畫面：點擊時鐘進入（僅保留日期列、任務名稱、剩餘時間、放大置中時鐘與任務說明），再點恢復 */
 body.is-clock-focus .topbar,
 body.is-clock-focus .schedule-timeline-col,
 body.is-clock-focus .schedule-connector-svg,
-body.is-clock-focus .schedule-note-collapsible,
 body.is-clock-focus .schedule-external-link,
 body.is-clock-focus .schedule-detail-actions,
 body.is-clock-focus .schedule-back-now-btn,
@@ -4237,10 +4236,48 @@ body.is-clock-focus .schedule-remaining__status {
 }
 
 body.is-clock-focus .schedule-clock-wrap {
-  width: min(86vw, 66dvh, 520px);
+  width: min(82vw, 56dvh, 480px);
   aspect-ratio: 1;
   height: auto;
   margin: 4px 0 0;
+}
+
+body.is-clock-focus .schedule-note-collapsible {
+  display: block !important;
+  width: 100%;
+  margin-top: 4px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.is-clock-focus .schedule-note-collapsible[hidden],
+body.is-clock-focus .schedule-note-collapsible:has(.schedule-note-box.is-empty) {
+  display: none !important;
+}
+
+body.is-clock-focus .schedule-note-toggle,
+body.is-clock-focus .schedule-note-edit-btn {
+  display: none;
+}
+
+body.is-clock-focus .schedule-note-body {
+  display: block !important;
+  border-top: none;
+}
+
+body.is-clock-focus .schedule-note-box {
+  padding: 4px 6px;
+  justify-content: center;
+  text-align: center;
+  font-size: clamp(0.9rem, 2.2vmin, 1.18rem);
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+body.is-clock-focus .schedule-note-box__text {
+  max-height: 20dvh;
+  overflow-y: auto;
 }
 
 /* 極簡專注畫面（橫向螢幕／iPad 橫擺／電腦）：左放訊息、右放最大化時鐘 */

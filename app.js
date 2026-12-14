@@ -88,7 +88,7 @@ const state = {
   selectedScheduleSlotMin: null,
   scheduleSelectionPinned: false,
   scheduleEditing: false,
-  noteExpanded: false,
+  noteExpanded: true,
   noteExpandedTaskId: null,
   hoveredTaskId: null,
   hideDone: false,
@@ -2605,7 +2605,7 @@ function renderScheduleDetail(task) {
   if (dom.scheduleDetailTimeBtn) dom.scheduleDetailTimeBtn.hidden = false;
   if (dom.scheduleNoteBox) dom.scheduleNoteBox.hidden = false;
   if (state.noteExpandedTaskId !== task.id) {
-    state.noteExpanded = false;
+    state.noteExpanded = true;
     state.noteExpandedTaskId = task.id;
   }
   syncScheduleNoteCollapsedState();
@@ -3689,17 +3689,16 @@ function renderAllDayEvents() {
 }
 
 /**
- * 將分鐘數格式化為精簡的統計時數（例如 1.5h、2h、45m、0h）
+ * 將分鐘數格式化為純數字小時（不帶 h 單位，例如 0、0.5、1.5、2）
  * @param {number} mins
  * @returns {string}
  */
 function formatGoalStatMinutes(mins) {
   const safe = Math.max(0, Math.round(mins));
-  if (safe === 0) return '0h';
-  if (safe < 60) return `${safe}m`;
+  if (safe === 0) return '0';
   const hours = safe / 60;
   const rounded = Math.round(hours * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}h`;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 /**
