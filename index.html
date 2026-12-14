@@ -96,16 +96,19 @@
       <!-- 選中色塊與右側詳情卡之間的動態引導連線層 -->
       <svg class="schedule-connector-svg" id="scheduleConnectorSvg" aria-hidden="true"></svg>
 
-      <!-- 左側：垂直時間軸 (06:00 – 00:00) -->
+      <!-- 左側：垂直時間軸 (06:00 – 22:00，支援 iPhone／iPad 雙指上下伸展縮放) -->
       <div class="schedule-timeline-col">
-        <div class="schedule-timeline-wrap">
-          <div class="schedule-axis" id="scheduleAxis" aria-hidden="true"></div>
+        <button type="button" class="schedule-zoom-reset-btn" id="scheduleZoomResetBtn" hidden title="點擊恢復 1x 一目全覽">1.0x ↺</button>
+        <div class="schedule-timeline-scroll" id="scheduleTimelineScroll">
+          <div class="schedule-timeline-wrap">
+            <div class="schedule-axis" id="scheduleAxis" aria-hidden="true"></div>
 
-          <div class="schedule-bar" id="scheduleBar" role="listbox" aria-label="06:00 至 00:00 行程時間條">
-            <div class="schedule-gridlines" id="scheduleGridlines" aria-hidden="true"></div>
-            <div class="schedule-blocks" id="scheduleBlocks"></div>
-            <div class="schedule-now-line" id="scheduleNowLine" hidden aria-hidden="true">
-              <span class="schedule-now-line__badge">NOW</span>
+            <div class="schedule-bar" id="scheduleBar" role="listbox" aria-label="06:00 至 22:00 行程時間條">
+              <div class="schedule-gridlines" id="scheduleGridlines" aria-hidden="true"></div>
+              <div class="schedule-blocks" id="scheduleBlocks"></div>
+              <div class="schedule-now-line" id="scheduleNowLine" hidden aria-hidden="true">
+                <span class="schedule-now-line__badge">NOW</span>
+              </div>
             </div>
           </div>
         </div>
@@ -212,7 +215,7 @@
         <!-- 任務框下方、螢幕防休眠上方：目標推進統計（按鍵顯示今日時數，點一下展開今日／本週／本月／累計） -->
         <section class="goal-stats-card" id="goalStatsCard" aria-label="目標推進統計" hidden>
           <button type="button" class="goal-stats-toggle" id="goalStatsToggleBtn" aria-expanded="false" aria-controls="goalStatsBody">
-            <span class="goal-stats-toggle__title">目標推進統計</span>
+            <span class="goal-stats-toggle__title">統計</span>
             <span class="goal-stats-toggle__today" id="goalStatTodaySummary">今日 --</span>
             <svg class="goal-stats-toggle__chevron icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -250,7 +253,7 @@
           <span class="wake-lock-btn__label" id="wakeLockLabel">螢幕防休眠：OFF</span>
         </button>
 
-        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.20.5 · 2026/12/14 13:22</footer>
+        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.21.0 · 2026/12/14 13:31</footer>
       </aside>
     </section>
   </main>

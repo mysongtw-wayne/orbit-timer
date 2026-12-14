@@ -2251,6 +2251,53 @@ body {
   flex-shrink: 0;
 }
 
+.schedule-timeline-scroll {
+  --timeline-base-h: max(440px, calc(100dvh - 84px));
+  --timeline-zoom: 1;
+  position: relative;
+  height: var(--timeline-base-h);
+  overflow-y: hidden;
+  overflow-x: visible;
+  scrollbar-width: none;
+}
+
+.schedule-timeline-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.schedule-timeline-scroll.is-zoomed {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.schedule-timeline-scroll.is-zoomed .schedule-bar {
+  touch-action: pan-y;
+}
+
+.schedule-zoom-reset-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 30;
+  appearance: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-start) 55%, var(--border-strong));
+  background: color-mix(in srgb, var(--surface-strong) 90%, transparent);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+}
+
+.schedule-zoom-reset-btn[hidden] {
+  display: none;
+}
+
 .schedule-timeline-wrap {
   display: grid;
   grid-template-columns: 26px 157px;
@@ -2258,11 +2305,10 @@ body {
   align-items: stretch;
 }
 
-/* 單一畫面完整呈現 06:00–00:00，免捲動並最大化佔滿畫面 */
+/* 單一畫面完整呈現 06:00–22:00，支援雙指縮放拉長檢視細節 */
 .schedule-axis {
   position: relative;
-  height: calc(100dvh - 84px);
-  min-height: 440px;
+  height: calc(var(--timeline-base-h) * var(--timeline-zoom, 1));
 }
 
 .schedule-axis__label {
@@ -2291,8 +2337,7 @@ body {
 
 .schedule-bar {
   position: relative;
-  height: calc(100dvh - 84px);
-  min-height: 440px;
+  height: calc(var(--timeline-base-h) * var(--timeline-zoom, 1));
   touch-action: none;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -3499,10 +3544,8 @@ body {
     gap: 8px;
   }
 
-  .schedule-axis,
-  .schedule-bar {
-    height: calc(100dvh - 58px);
-    min-height: 240px;
+  .schedule-timeline-scroll {
+    --timeline-base-h: max(240px, calc(100dvh - 58px));
   }
 
   .schedule-axis__label--major {
@@ -3619,10 +3662,8 @@ body {
     gap: 4px;
   }
 
-  .schedule-axis,
-  .schedule-bar {
-    height: calc(100dvh - 82px);
-    min-height: 390px;
+  .schedule-timeline-scroll {
+    --timeline-base-h: max(390px, calc(100dvh - 82px));
   }
 
   .schedule-axis__label--major {
@@ -3743,7 +3784,7 @@ body {
 
   .goal-stats-toggle__title,
   .goal-stats-toggle__today {
-    font-size: 0.84rem;
+    font-size: 0.86rem;
   }
 
   .goal-stats-body {
@@ -3900,7 +3941,7 @@ body {
 }
 
 .goal-stats-toggle__title {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: light-dark(var(--text-primary), #ffffff);
   letter-spacing: 0.02em;
@@ -4062,10 +4103,8 @@ body {
     width: 100%;
   }
 
-  .schedule-axis,
-  .schedule-bar {
-    height: calc(100dvh - 72px);
-    min-height: 360px;
+  .schedule-timeline-scroll {
+    --timeline-base-h: max(360px, calc(100dvh - 72px));
   }
 
   .schedule-block__title {

@@ -230,6 +230,8 @@ const dom = {
   goalStatMonth: /** @type {HTMLElement} */ (document.getElementById('goalStatMonth')),
   goalStatTotal: /** @type {HTMLElement} */ (document.getElementById('goalStatTotal')),
   scheduleAxis: /** @type {HTMLElement} */ (document.getElementById('scheduleAxis')),
+  scheduleTimelineScroll: /** @type {HTMLElement} */ (document.getElementById('scheduleTimelineScroll')),
+  scheduleZoomResetBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleZoomResetBtn')),
   scheduleBar: /** @type {HTMLElement} */ (document.getElementById('scheduleBar')),
   scheduleGridlines: /** @type {HTMLElement} */ (document.getElementById('scheduleGridlines')),
   scheduleBlocks: /** @type {HTMLElement} */ (document.getElementById('scheduleBlocks')),
@@ -4200,6 +4202,117 @@ function bindEvents() {
     const d = String(base.getDate()).padStart(2, '0');
     applySelectedDate(`${y}-${m}-${d}`);
   };
+
+  // 左側時間條雙指上下伸展縮放（iPhone／iPad 觸控 pinch-to-zoom，以及觸控板雙指縮放）
+  if (dom.scheduleTimelineScroll) {
+    const MIN_TIMELINE_ZOOM = 1;
+    const MAX_TIMELINE_ZOOM = 3.2;
+    let timelineZoom = 1;
+    let pinchActive = false;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+
+    /**
+     * 套用時間條縮放倍率並維持雙指焦點位置
+     * @param {number} rawZoom
+     * @param {number} [anchorClientY]
+     */
+    const applyTimelineZoom = (rawZoom, anchorClientY) => {
+      const scrollEl = dom.scheduleTimelineScroll;
+      if (!scrollEl) return;
+
+      const clamped = Math.max(MIN_TIMELINE_ZOOM, Math.min(MAX_TIMELINE_ZOOM, rawZoom));
+      const nextZoom = clamped < 1.05 ? 1 : Math.round(clamped * 100) / 100;
+
+      const rect = scrollEl.getBoundingClientRect();
+      const offsetY =
+        typeof anchorClientY === 'number'
+          ? Math.max(0, Math.min(rect.height, anchorClientY - rect.top))
+          : rect.height / 2;
+      const prevScrollH = scrollEl.scrollHeight || rect.height;
+      const focusRatio = prevScrollH > 0 ? (scrollEl.scrollTop + offsetY) / prevScrollH : 0;
+
+      timelineZoom = nextZoom;
+      scrollEl.style.setProperty('--timeline-zoom', String(nextZoom));
+      const isZoomed = nextZoom > 1.01;
+      scrollEl.classList.toggle('is-zoomed', isZoomed);
+
+      if (dom.scheduleZoomResetBtn) {
+        dom.scheduleZoomResetBtn.hidden = !isZoomed;
+        if (isZoomed) {
+          dom.scheduleZoomResetBtn.textContent = `${nextZoom.toFixed(1)}x ↺`;
+        }
+      }
+
+      if (isZoomed) {
+        const nextScrollH = scrollEl.scrollHeight || rect.height * nextZoom;
+        scrollEl.scrollTop = Math.max(0, focusRatio * nextScrollH - offsetY);
+      } else {
+        scrollEl.scrollTop = 0;
+      }
+
+      window.requestAnimationFrame(renderScheduleConnector);
+    };
+
+    dom.scheduleTimelineScroll.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length === 2) {
+          pinchActive = true;
+          const [t0, t1] = [e.touches[0], e.touches[1]];
+          pinchStartDist = Math.max(24, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          pinchStartZoom = timelineZoom;
+        }
+      },
+      { passive: true }
+    );
+
+    dom.scheduleTimelineScroll.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!pinchActive || e.touches.length !== 2) return;
+        e.preventDefault();
+        const [t0, t1] = [e.touches[0], e.touches[1]];
+        const dist = Math.max(24, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+        const midY = (t0.clientY + t1.clientY) / 2;
+        applyTimelineZoom(pinchStartZoom * (dist / pinchStartDist), midY);
+      },
+      { passive: false }
+    );
+
+    const endPinch = (/** @type {TouchEvent} */ e) => {
+      if (e.touches.length < 2) {
+        pinchActive = false;
+      }
+    };
+    dom.scheduleTimelineScroll.addEventListener('touchend', endPinch, { passive: true });
+    dom.scheduleTimelineScroll.addEventListener('touchcancel', endPinch, { passive: true });
+
+    // 捲動時即時更新右側引導連線
+    dom.scheduleTimelineScroll.addEventListener(
+      'scroll',
+      () => {
+        window.requestAnimationFrame(renderScheduleConnector);
+      },
+      { passive: true }
+    );
+
+    // 支援 Mac 觸控板雙指縮放（Ctrl + Wheel）
+    dom.scheduleTimelineScroll.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        const factor = Math.exp(-e.deltaY * 0.01);
+        applyTimelineZoom(timelineZoom * factor, e.clientY);
+      },
+      { passive: false }
+    );
+
+    dom.scheduleZoomResetBtn?.addEventListener('click', () => {
+      applyTimelineZoom(1);
+    });
+  }
 
   // 左側時間條水平滑動切換日期：向右滑→昨天、向左滑→明天（附跟手位移、浮動提示與滑入動畫）
   if (dom.scheduleBar) {
