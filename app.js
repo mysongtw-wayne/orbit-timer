@@ -2236,28 +2236,30 @@ function updateScheduleClockNowDot(now = new Date()) {
           remGroup.appendChild(arc);
         };
 
-        const isFullPlanned = remMinFloat >= durMin - 0.02;
-        if (isFullPlanned) {
-          for (let i = 0; i < displayFullHours; i++) {
+        const nowMinDeg = ((m + s / 60) * 6) % 360;
+        const totalFullHours = Math.floor(durMin / 60);
+
+        // 1. 內側各滿小時圓環（第 i 圈對應最後 [i*60, (i+1)*60] 分鐘，由外往內逐圈消耗）
+        for (let i = 0; i < displayFullHours; i++) {
+          const ringLow = i * 60;
+          const ringHigh = (i + 1) * 60;
+          if (remMinFloat >= ringHigh - 0.02) {
             appendSolidCircle(radii[i]);
+          } else if (remMinFloat > ringLow + 0.05) {
+            const segRem = remMinFloat - ringLow;
+            appendSolidArc(radii[i], nowMinDeg, segRem * 6);
           }
-          if (hasPartialOuter) {
-            appendSolidArc(radii[ringCount - 1], (startMin % 60) * 6, (durMin % 60) * 6);
-          }
-        } else {
-          const remFullHours = Math.floor(remMinFloat / 60);
-          const remTailMin = remMinFloat - remFullHours * 60;
-          const maxInnerSolid = hasPartialOuter ? displayFullHours : Math.max(0, ringCount - 1);
-          const solidInnerCount = Math.min(maxInnerSolid, remFullHours);
-          for (let i = 0; i < solidInnerCount; i++) {
-            appendSolidCircle(radii[i]);
-          }
+        }
+
+        // 2. 最外圈零頭弧線（對應最先執行的 [totalFullHours*60, durMin] 分鐘，走完後保持半透明不溢位）
+        if (hasPartialOuter) {
           const outerR = radii[ringCount - 1];
-          if (remTailMin > 0.05) {
-            const nowMinDeg = ((m + s / 60) * 6) % 360;
-            appendSolidArc(outerR, nowMinDeg, remTailMin * 6);
-          } else if (remFullHours > solidInnerCount) {
-            appendSolidCircle(outerR);
+          const partialLow = totalFullHours * 60;
+          if (remMinFloat >= durMin - 0.02) {
+            appendSolidArc(outerR, (startMin % 60) * 6, (durMin % 60) * 6);
+          } else if (remMinFloat > partialLow + 0.05) {
+            const segRem = remMinFloat - partialLow;
+            appendSolidArc(outerR, nowMinDeg, segRem * 6);
           }
         }
       }
