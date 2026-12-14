@@ -2267,10 +2267,12 @@ body {
 
 .schedule-timeline-scroll.is-zoomed {
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
 
-.schedule-timeline-scroll.is-zoomed .schedule-bar {
+.schedule-timeline-scroll.is-zoomed .schedule-bar,
+.schedule-timeline-scroll.is-zoomed .schedule-block:not(.is-dragging) {
   touch-action: pan-y;
 }
 
@@ -3487,10 +3489,8 @@ body {
     gap: 8px;
   }
 
-  .schedule-axis,
-  .schedule-bar {
-    height: calc(100dvh - 64px);
-    min-height: 400px;
+  .schedule-timeline-scroll {
+    --timeline-base-h: max(400px, calc(100dvh - 64px));
   }
 
   .schedule-detail-card {

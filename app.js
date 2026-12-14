@@ -3204,11 +3204,12 @@ function attachScheduleBlockPressHandlers(blockEl, task) {
     }
   });
 
-  // iOS / iPadOS Safari 雙重防護：在按住與拖曳任務色塊期間阻止瀏覽器整頁捲動
+  // iOS / iPadOS Safari 雙重防護：未縮放時按住即防整頁捲動；放大捲動中僅於長按拖曳時防捲動
   blockEl.addEventListener(
     'touchmove',
     (e) => {
-      if (isDragging || pointerActive) {
+      const isTimelineZoomed = Boolean(dom.scheduleTimelineScroll?.classList.contains('is-zoomed'));
+      if (isDragging || (!isTimelineZoomed && pointerActive)) {
         e.preventDefault();
       }
     },
@@ -4237,6 +4238,16 @@ function bindEvents() {
       const isZoomed = nextZoom > 1.01;
       scrollEl.classList.toggle('is-zoomed', isZoomed);
 
+      const baseH = scrollEl.clientHeight || rect.height || 440;
+      const scaledPx = Math.round(baseH * nextZoom);
+      if (isZoomed) {
+        if (dom.scheduleAxis) dom.scheduleAxis.style.height = `${scaledPx}px`;
+        if (dom.scheduleBar) dom.scheduleBar.style.height = `${scaledPx}px`;
+      } else {
+        if (dom.scheduleAxis) dom.scheduleAxis.style.height = '';
+        if (dom.scheduleBar) dom.scheduleBar.style.height = '';
+      }
+
       if (dom.scheduleZoomResetBtn) {
         dom.scheduleZoomResetBtn.hidden = !isZoomed;
         if (isZoomed) {
@@ -4245,14 +4256,19 @@ function bindEvents() {
       }
 
       if (isZoomed) {
-        const nextScrollH = scrollEl.scrollHeight || rect.height * nextZoom;
-        scrollEl.scrollTop = Math.max(0, focusRatio * nextScrollH - offsetY);
+        scrollEl.scrollTop = Math.max(0, focusRatio * scaledPx - offsetY);
       } else {
         scrollEl.scrollTop = 0;
       }
 
       window.requestAnimationFrame(renderScheduleConnector);
     };
+
+    window.addEventListener('resize', () => {
+      if (timelineZoom > 1.01) {
+        applyTimelineZoom(timelineZoom);
+      }
+    });
 
     dom.scheduleTimelineScroll.addEventListener(
       'touchstart',
