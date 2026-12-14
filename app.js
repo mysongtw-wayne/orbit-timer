@@ -1832,7 +1832,7 @@ function renderScheduleDetailClock(task) {
   const isAfternoonOrEvening = new Date().getHours() >= 12;
   const clockWindowStartMin = isAfternoonOrEvening ? 720 : SCHEDULE_START_MIN; // 12:00 或 06:00
   const clockWindowEndMin = isAfternoonOrEvening ? SCHEDULE_END_MIN : 1080;   // 22:00 或 18:00
-  const thinArcR = dialR - 2.5;
+  const thinArcR = dialR - 4;
 
   // 2a. 其他非現在任務：細弧線沿時鐘內框呈現
   for (const t of state.tasks) {
@@ -1859,7 +1859,7 @@ function renderScheduleDetailClock(task) {
       thinCircle.setAttribute('fill', 'none');
       thinCircle.setAttribute('stroke', t.color);
       thinCircle.setAttribute('stroke-opacity', '0.72');
-      thinCircle.setAttribute('stroke-width', '2.8');
+      thinCircle.setAttribute('stroke-width', '6');
       svg.appendChild(thinCircle);
     } else {
       const thinArc = document.createElementNS(ns, 'path');
@@ -1868,7 +1868,7 @@ function renderScheduleDetailClock(task) {
       thinArc.setAttribute('fill', 'none');
       thinArc.setAttribute('stroke', t.color);
       thinArc.setAttribute('stroke-opacity', '0.72');
-      thinArc.setAttribute('stroke-width', '2.8');
+      thinArc.setAttribute('stroke-width', '6');
       thinArc.setAttribute('stroke-linecap', 'butt');
       svg.appendChild(thinArc);
     }
