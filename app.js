@@ -1969,7 +1969,7 @@ function renderScheduleDetailClock(task) {
         c.setAttribute('r', radii[i].toFixed(2));
         c.setAttribute('fill', 'none');
         c.setAttribute('stroke', task.color);
-        c.setAttribute('stroke-opacity', '0.24');
+        c.setAttribute('stroke-opacity', '0.46');
         c.setAttribute('stroke-width', strokeW.toFixed(2));
         plannedGroup.appendChild(c);
       }
@@ -1982,7 +1982,7 @@ function renderScheduleDetailClock(task) {
         arc.setAttribute('d', buildArcPath(outerR, minStartDeg, minSweepDeg));
         arc.setAttribute('fill', 'none');
         arc.setAttribute('stroke', task.color);
-        arc.setAttribute('stroke-opacity', '0.24');
+        arc.setAttribute('stroke-opacity', '0.46');
         arc.setAttribute('stroke-width', strokeW.toFixed(2));
         arc.setAttribute('stroke-linecap', 'round');
         plannedGroup.appendChild(arc);
@@ -2190,6 +2190,7 @@ function updateScheduleClockNowDot(now = new Date()) {
       }
 
       if (remMinFloat > 0.05) {
+        remGroup.setAttribute('style', `filter: drop-shadow(0 0 2.5px ${task.color});`);
         const ns = 'http://www.w3.org/2000/svg';
         const ringCount = radii.length;
         const ptLocal = (/** @type {number} */ radius, /** @type {number} */ deg) => {
@@ -2206,7 +2207,7 @@ function updateScheduleClockNowDot(now = new Date()) {
           c.setAttribute('r', radius.toFixed(2));
           c.setAttribute('fill', 'none');
           c.setAttribute('stroke', task.color);
-          c.setAttribute('stroke-opacity', '0.95');
+          c.setAttribute('stroke-opacity', '1');
           c.setAttribute('stroke-width', strokeW.toFixed(2));
           remGroup.appendChild(c);
         };
@@ -2229,7 +2230,7 @@ function updateScheduleClockNowDot(now = new Date()) {
           );
           arc.setAttribute('fill', 'none');
           arc.setAttribute('stroke', task.color);
-          arc.setAttribute('stroke-opacity', '0.95');
+          arc.setAttribute('stroke-opacity', '1');
           arc.setAttribute('stroke-width', strokeW.toFixed(2));
           arc.setAttribute('stroke-linecap', 'round');
           remGroup.appendChild(arc);
