@@ -4169,7 +4169,7 @@ body.is-clock-focus .schedule-inline-form {
 
 body.is-clock-focus .workspace {
   min-height: 100dvh;
-  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  padding: calc(env(safe-area-inset-top) + 28px) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4283,12 +4283,12 @@ body.is-clock-focus .schedule-note-box__text {
 /* 極簡專注畫面（橫向螢幕／iPad 橫擺／電腦）：左放訊息、右放最大化時鐘 */
 @media (orientation: landscape) and (min-width: 600px) {
   body.is-clock-focus .workspace {
-    padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    padding: calc(env(safe-area-inset-top) + 28px) max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   }
 
   body.is-clock-focus .schedule-stage {
     max-width: min(1280px, 100%);
-    height: calc(100dvh - max(20px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 40px);
   }
 
   body.is-clock-focus .schedule-detail-col {
@@ -4383,7 +4383,7 @@ body.is-clock-focus .schedule-note-box__text {
     grid-row: 1 / 5;
     align-self: center;
     justify-self: center;
-    width: min(92dvh, 58vw);
+    width: min(85dvh, 56vw);
     max-width: 100%;
     margin: 0;
   }
