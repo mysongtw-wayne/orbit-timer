@@ -3240,7 +3240,7 @@ body {
 }
 
 .schedule-note-body {
-  border-top: 1px solid color-mix(in srgb, var(--border-strong) 55%, transparent);
+  border-top: none;
 }
 
 .schedule-note-body[hidden] {
@@ -3255,6 +3255,7 @@ body {
   font-size: 0.74rem;
   line-height: 1.44;
   text-align: left;
+  cursor: pointer;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;

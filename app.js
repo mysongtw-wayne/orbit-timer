@@ -2366,18 +2366,14 @@ function updateScheduleRemainingText(task, now = new Date()) {
 }
 
 /**
- * 同步任務內容收合區塊的展開／收合狀態
+ * 同步任務內容區塊（固定直接顯示，無折疊標題列）
  */
 function syncScheduleNoteCollapsedState() {
-  const expanded = Boolean(state.noteExpanded);
   if (dom.scheduleNoteBox) {
-    dom.scheduleNoteBox.classList.toggle('is-expanded', expanded);
-  }
-  if (dom.scheduleNoteToggleBtn) {
-    dom.scheduleNoteToggleBtn.setAttribute('aria-expanded', String(expanded));
+    dom.scheduleNoteBox.classList.add('is-expanded');
   }
   if (dom.scheduleNoteBody) {
-    dom.scheduleNoteBody.hidden = !expanded;
+    dom.scheduleNoteBody.hidden = false;
   }
 }
 
@@ -2651,7 +2647,7 @@ function renderScheduleDetail(task) {
     dom.scheduleNoteText.textContent = cleanedDesc || desc;
     dom.scheduleNoteBtn.classList.remove('is-empty');
   } else {
-    dom.scheduleNoteText.textContent = '點擊右側鉛筆新增任務內容或備註…';
+    dom.scheduleNoteText.textContent = '點擊新增任務內容或備註…';
     dom.scheduleNoteBtn.classList.add('is-empty');
   }
 
@@ -4155,15 +4151,10 @@ function bindEvents() {
     }
   });
 
-  // 一日行程詳情卡：點擊標題／時間可展開內嵌編輯；任務內容預設收合，點一下展開／收合，點鉛筆編輯
+  // 一日行程詳情卡：點擊標題／時間／任務內容皆可展開內嵌編輯
   dom.scheduleDetailTitleBtn.addEventListener('click', () => enterScheduleInlineEdit('title'));
   dom.scheduleDetailTimeBtn?.addEventListener('click', () => enterScheduleInlineEdit('time'));
-  if (dom.scheduleNoteToggleBtn) {
-    dom.scheduleNoteToggleBtn.addEventListener('click', () => {
-      state.noteExpanded = !state.noteExpanded;
-      syncScheduleNoteCollapsedState();
-    });
-  }
+  dom.scheduleNoteBtn?.addEventListener('click', () => enterScheduleInlineEdit('desc'));
   if (dom.scheduleNoteEditBtn) {
     dom.scheduleNoteEditBtn.addEventListener('click', (e) => {
       e.stopPropagation();
