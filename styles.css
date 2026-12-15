@@ -2949,6 +2949,16 @@ body {
   fill: light-dark(#6366f1, #a5b4fc);
 }
 
+.alarm-clock__ampm {
+  fill: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
 .schedule-clock__tick {
   stroke: var(--text-primary);
   stroke-width: 1.5;
@@ -4420,8 +4430,8 @@ body.is-clock-focus .schedule-note-box__text {
 
   body.is-clock-focus .schedule-note-box {
     padding: 4px 2px;
-    justify-content: center;
-    text-align: center;
+    justify-content: flex-start;
+    text-align: left;
     font-size: clamp(0.95rem, 2.2vmin, 1.2rem);
     line-height: 1.5;
     color: var(--text-secondary);
