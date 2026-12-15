@@ -1939,21 +1939,21 @@ function renderScheduleDetailClock(task) {
 
       /** @type {number[]} */
       const radii = [];
-      let strokeW = 3.6;
+      let strokeW = 5.4;
       if (ringCount === 1) {
-        strokeW = 3.6;
-        radii.push(dialR + 5.5);
+        strokeW = 5.4;
+        radii.push(dialR + 6.2);
       } else if (ringCount === 2) {
-        strokeW = 3.2;
-        radii.push(dialR + 5, dialR + 10.2);
+        strokeW = 4.8;
+        radii.push(dialR + 5.8, dialR + 12.6);
       } else if (ringCount === 3) {
-        strokeW = 2.7;
-        radii.push(dialR + 4.5, dialR + 9, dialR + 13.5);
+        strokeW = 4.05;
+        radii.push(dialR + 5.2, dialR + 11.2, dialR + 17.2);
       } else {
-        const minR = dialR + 4;
-        const maxR = 106;
+        const minR = dialR + 4.8;
+        const maxR = 107.2;
         const step = (maxR - minR) / (ringCount - 1);
-        strokeW = Math.max(1.7, Math.min(2.4, step - 1.2));
+        strokeW = Math.max(2.5, Math.min(3.6, step - 1.5));
         for (let i = 0; i < ringCount; i++) {
           radii.push(minR + i * step);
         }
@@ -2012,7 +2012,7 @@ function renderScheduleDetailClock(task) {
     const deg = i * 6;
     const isHour = i % 5 === 0;
     const isMajor = i % 15 === 0;
-    const innerR = isMajor ? dialR - 9 : isHour ? dialR - 6.5 : dialR - 3.5;
+    const innerR = isMajor ? dialR - 9.5 : isHour ? dialR - 7.2 : dialR - 4.8;
     const inner = pt(innerR, deg);
     const outer = pt(dialR - 1, deg);
     const tick = document.createElementNS(ns, 'line');
