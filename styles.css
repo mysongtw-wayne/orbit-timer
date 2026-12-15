@@ -1958,6 +1958,13 @@ body {
   height: 40px;
 }
 
+.color-picker--compact {
+  height: auto;
+  padding: 4px 2px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .color-dot {
   position: relative;
   width: 24px;

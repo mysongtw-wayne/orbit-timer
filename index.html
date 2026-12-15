@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=1.21.8">
+  <link rel="stylesheet" href="./styles.css?v=1.22.0">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -178,6 +178,35 @@
                 </div>
               </div>
               <div class="field">
+                <label>標記顏色（Google 日曆）</label>
+                <div class="color-picker color-picker--compact" id="scheduleInlineColorPicker" role="radiogroup" aria-label="任務標記顏色">
+                  <label class="color-dot" style="--swatch: #039be5" title="孔雀藍">
+                    <input type="radio" name="inlineTaskColor" value="#039be5">
+                    <span class="sr-only">孔雀藍</span>
+                  </label>
+                  <label class="color-dot" style="--swatch: #33b679" title="鼠尾草綠">
+                    <input type="radio" name="inlineTaskColor" value="#33b679">
+                    <span class="sr-only">鼠尾草綠</span>
+                  </label>
+                  <label class="color-dot" style="--swatch: #f6bf26" title="香蕉黃">
+                    <input type="radio" name="inlineTaskColor" value="#f6bf26">
+                    <span class="sr-only">香蕉黃</span>
+                  </label>
+                  <label class="color-dot" style="--swatch: #f4511e" title="橘子橘">
+                    <input type="radio" name="inlineTaskColor" value="#f4511e">
+                    <span class="sr-only">橘子橘</span>
+                  </label>
+                  <label class="color-dot" style="--swatch: #d50000" title="番茄紅">
+                    <input type="radio" name="inlineTaskColor" value="#d50000">
+                    <span class="sr-only">番茄紅</span>
+                  </label>
+                  <label class="color-dot" style="--swatch: #8e24aa" title="葡萄紫">
+                    <input type="radio" name="inlineTaskColor" value="#8e24aa">
+                    <span class="sr-only">葡萄紫</span>
+                  </label>
+                </div>
+              </div>
+              <div class="field">
                 <label for="scheduleInlineDesc">任務內容／備註（與 Google 日曆說明同步）</label>
                 <textarea id="scheduleInlineDesc" rows="3" maxlength="1000" placeholder="輸入待辦細項、會議連結或筆記…"></textarea>
               </div>
@@ -253,7 +282,7 @@
           <span class="wake-lock-btn__label" id="wakeLockLabel">螢幕防休眠：OFF</span>
         </button>
 
-        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.21.8 · 2026/12/15 18:30</footer>
+        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.22.0 · 2026/12/15 18:37</footer>
       </aside>
     </section>
   </main>
@@ -303,25 +332,29 @@
         <div class="field">
           <label>標記顏色</label>
           <div class="color-picker" id="colorPicker" role="radiogroup" aria-label="待辦標記顏色">
-            <label class="color-dot" style="--swatch: #38bdf8">
-              <input type="radio" name="taskColor" value="#38bdf8" checked>
-              <span class="sr-only">天藍</span>
+            <label class="color-dot" style="--swatch: #039be5" title="孔雀藍">
+              <input type="radio" name="taskColor" value="#039be5" checked>
+              <span class="sr-only">孔雀藍</span>
             </label>
-            <label class="color-dot" style="--swatch: #818cf8">
-              <input type="radio" name="taskColor" value="#818cf8">
-              <span class="sr-only">靛紫</span>
+            <label class="color-dot" style="--swatch: #33b679" title="鼠尾草綠">
+              <input type="radio" name="taskColor" value="#33b679">
+              <span class="sr-only">鼠尾草綠</span>
             </label>
-            <label class="color-dot" style="--swatch: #34d399">
-              <input type="radio" name="taskColor" value="#34d399">
-              <span class="sr-only">薄荷綠</span>
+            <label class="color-dot" style="--swatch: #f6bf26" title="香蕉黃">
+              <input type="radio" name="taskColor" value="#f6bf26">
+              <span class="sr-only">香蕉黃</span>
             </label>
-            <label class="color-dot" style="--swatch: #fbbf24">
-              <input type="radio" name="taskColor" value="#fbbf24">
-              <span class="sr-only">琥珀黃</span>
+            <label class="color-dot" style="--swatch: #f4511e" title="橘子橘">
+              <input type="radio" name="taskColor" value="#f4511e">
+              <span class="sr-only">橘子橘</span>
             </label>
-            <label class="color-dot" style="--swatch: #fb7185">
-              <input type="radio" name="taskColor" value="#fb7185">
-              <span class="sr-only">珊瑚粉</span>
+            <label class="color-dot" style="--swatch: #d50000" title="番茄紅">
+              <input type="radio" name="taskColor" value="#d50000">
+              <span class="sr-only">番茄紅</span>
+            </label>
+            <label class="color-dot" style="--swatch: #8e24aa" title="葡萄紫">
+              <input type="radio" name="taskColor" value="#8e24aa">
+              <span class="sr-only">葡萄紫</span>
             </label>
           </div>
         </div>
@@ -433,6 +466,36 @@
         <button type="button" class="quick-time-chip" data-shift="60">+1 小時</button>
       </div>
 
+      <div class="field">
+        <label>標記顏色（Google 日曆）</label>
+        <div class="color-picker color-picker--compact" id="quickTimeColorPicker" role="radiogroup" aria-label="任務標記顏色">
+          <label class="color-dot" style="--swatch: #039be5" title="孔雀藍">
+            <input type="radio" name="quickTimeColor" value="#039be5">
+            <span class="sr-only">孔雀藍</span>
+          </label>
+          <label class="color-dot" style="--swatch: #33b679" title="鼠尾草綠">
+            <input type="radio" name="quickTimeColor" value="#33b679">
+            <span class="sr-only">鼠尾草綠</span>
+          </label>
+          <label class="color-dot" style="--swatch: #f6bf26" title="香蕉黃">
+            <input type="radio" name="quickTimeColor" value="#f6bf26">
+            <span class="sr-only">香蕉黃</span>
+          </label>
+          <label class="color-dot" style="--swatch: #f4511e" title="橘子橘">
+            <input type="radio" name="quickTimeColor" value="#f4511e">
+            <span class="sr-only">橘子橘</span>
+          </label>
+          <label class="color-dot" style="--swatch: #d50000" title="番茄紅">
+            <input type="radio" name="quickTimeColor" value="#d50000">
+            <span class="sr-only">番茄紅</span>
+          </label>
+          <label class="color-dot" style="--swatch: #8e24aa" title="葡萄紫">
+            <input type="radio" name="quickTimeColor" value="#8e24aa">
+            <span class="sr-only">葡萄紫</span>
+          </label>
+        </div>
+      </div>
+
       <div class="modal__footer">
         <button type="button" class="ctrl-btn ctrl-btn--danger" id="quickTimeDeleteBtn">刪除</button>
         <div class="modal__footer-right">
@@ -445,7 +508,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=1.21.8" defer></script>
-  <script src="./app.js?v=1.21.8" defer></script>
+  <script src="./gcal.js?v=1.22.0" defer></script>
+  <script src="./app.js?v=1.22.0" defer></script>
 </body>
 </html>

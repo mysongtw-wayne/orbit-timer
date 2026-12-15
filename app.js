@@ -15,6 +15,8 @@
  * @property {string} startTime - 開始時間 HH:MM
  * @property {string} endTime - 結束時間 HH:MM
  * @property {string} [description] - 任務內容／備註（與 Google 日曆說明同步）
+ * @property {string | null} [gcalColorId] - Google 日曆事件顏色 ID
+ * @property {string} [calendarId] - 所屬 Google 日曆 ID
  * @property {string} [htmlLink] - Google 日曆／工作原始連結
  * @property {string} [eventType] - Google 日曆事件型態
  */
@@ -23,6 +25,9 @@
  * @typedef {Object} TaskMetaRecord
  * @property {boolean} done
  * @property {string} color
+ * @property {string | null} [customColor]
+ * @property {string | null} [origGcalColorId]
+ * @property {string} [origCalendarId]
  */
 
 /**
@@ -65,7 +70,69 @@ const SCHEDULE_START_MIN = 360; // 一日行程時間軸起點：06:00
 const SCHEDULE_END_MIN = 1320;  // 一日行程時間軸終點：22:00（22:00–06:00 為睡眠時間）
 const SCHEDULE_SPAN_MIN = SCHEDULE_END_MIN - SCHEDULE_START_MIN; // 16 小時 (960 分鐘)
 
-const PALETTE = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
+/** Google 日曆官方精選 6 色（孔雀藍、鼠尾草綠、香蕉黃、橘子橘、番茄紅、葡萄紫） */
+const PALETTE = ['#039be5', '#33b679', '#f6bf26', '#f4511e', '#d50000', '#8e24aa'];
+
+/** Google 日曆官方 11 種事件 colorId 對應標準色碼 */
+const GCAL_COLOR_ID_TO_HEX = /** @type {Record<string, string>} */ ({
+  '1': '#7986cb',
+  '2': '#33b679',
+  '3': '#8e24aa',
+  '4': '#e67c73',
+  '5': '#f6bf26',
+  '6': '#f4511e',
+  '7': '#039be5',
+  '8': '#616161',
+  '9': '#3f51b5',
+  '10': '#0b8043',
+  '11': '#d50000',
+});
+
+/** 供使用者選用的 6 種 Google 日曆官方色碼反查 colorId */
+const HEX_TO_GCAL_COLOR_ID = /** @type {Record<string, string>} */ ({
+  '#039be5': '7',
+  '#33b679': '2',
+  '#f6bf26': '5',
+  '#f4511e': '6',
+  '#d50000': '11',
+  '#8e24aa': '3',
+});
+
+/**
+ * 依色碼取得對應的 Google 日曆官方 colorId
+ * @param {string} hex
+ * @returns {string | null}
+ */
+function getGcalColorIdForHex(hex) {
+  const key = (hex || '').trim().toLowerCase();
+  return HEX_TO_GCAL_COLOR_ID[key] || null;
+}
+
+/**
+ * 設定表單內 6 色選擇器的初始選中值（未命中則全不勾選，避免僅改時間或文字時誤覆蓋原色）
+ * @param {HTMLFormElement | null | undefined} formEl
+ * @param {string} inputName
+ * @param {OrbitTask} task
+ */
+function setColorPickerValue(formEl, inputName, task) {
+  if (!formEl) return;
+  const radios = /** @type {NodeListOf<HTMLInputElement>} */ (
+    formEl.querySelectorAll(`input[name="${inputName}"]`)
+  );
+  radios.forEach((r) => {
+    r.checked = false;
+  });
+
+  const gcalHex = task.gcalColorId ? GCAL_COLOR_ID_TO_HEX[task.gcalColorId] : '';
+  const candidate = (gcalHex || task.color || '').toLowerCase();
+  const matched = Array.from(radios).find((r) => r.value.toLowerCase() === candidate);
+  if (matched) {
+    matched.checked = true;
+    formEl.dataset.initialColor = matched.value;
+  } else {
+    formEl.dataset.initialColor = '';
+  }
+}
 
 /**
  * 取得今日本地 YYYY-MM-DD
@@ -2439,6 +2506,7 @@ function enterScheduleInlineEdit(focusField = 'desc') {
   dom.scheduleInlineStart.value = task.startTime;
   dom.scheduleInlineEnd.value = task.endTime;
   dom.scheduleInlineDesc.value = task.description || '';
+  setColorPickerValue(dom.scheduleInlineForm, 'inlineTaskColor', task);
   dom.scheduleInlineSaveBtn.disabled = false;
   dom.scheduleInlineSaveBtn.textContent = gcal?.isConnected() ? '儲存並同步' : '儲存變更';
 
@@ -2481,6 +2549,13 @@ async function saveScheduleInlineEdit() {
   const startTime = dom.scheduleInlineStart.value.trim();
   const endTime = dom.scheduleInlineEnd.value.trim();
   const description = dom.scheduleInlineDesc.value.trim();
+  const checkedColorEl = /** @type {HTMLInputElement | null} */ (
+    dom.scheduleInlineForm.querySelector('input[name="inlineTaskColor"]:checked')
+  );
+  const selectedColor = checkedColorEl ? checkedColorEl.value : '';
+  const initialColor = dom.scheduleInlineForm.dataset.initialColor || '';
+  const colorChanged = Boolean(selectedColor && selectedColor !== initialColor);
+  const nextColorId = colorChanged ? getGcalColorIdForHex(selectedColor) : null;
 
   if (!title || !startTime || !endTime) {
     showToast('請填寫任務名稱與起訖時間');
@@ -2501,15 +2576,20 @@ async function saveScheduleInlineEdit() {
     dom.scheduleInlineSaveBtn.disabled = true;
     dom.scheduleInlineSaveBtn.textContent = '同步中…';
     try {
+      /** @type {any} */
+      const updatePayload = {
+        title,
+        dateStr: state.selectedDate,
+        startTime,
+        endTime,
+        description,
+      };
+      if (colorChanged && nextColorId) {
+        updatePayload.colorId = nextColorId;
+      }
       await gcal.updateEvent(
         task.gcalEventId,
-        {
-          title,
-          dateStr: state.selectedDate,
-          startTime,
-          endTime,
-          description,
-        },
+        updatePayload,
         task.calendarId || 'primary'
       );
     } catch (/** @type {any} */ err) {
@@ -2525,6 +2605,23 @@ async function saveScheduleInlineEdit() {
   task.endTime = endTime;
   task.minutes = minutes;
   task.description = description;
+  if (colorChanged) {
+    task.color = selectedColor;
+    if (nextColorId) {
+      task.gcalColorId = nextColorId;
+    }
+    if (task.gcalEventId) {
+      const prevMeta = taskMetaMap[task.gcalEventId] || {};
+      taskMetaMap[task.gcalEventId] = {
+        ...prevMeta,
+        done: task.done,
+        color: selectedColor,
+        customColor: selectedColor,
+        origGcalColorId: nextColorId || prevMeta.origGcalColorId || null,
+      };
+      persistTaskMeta();
+    }
+  }
 
   exitScheduleInlineEdit();
   saveCachedTasksForDate(state.selectedDate, state.tasks);
@@ -2861,6 +2958,7 @@ function openQuickTimeDialog(task) {
   dom.quickTimeTaskTitle.textContent = task.title;
   dom.quickTimeStartInput.value = task.startTime;
   dom.quickTimeEndInput.value = task.endTime;
+  setColorPickerValue(dom.quickTimeForm, 'quickTimeColor', task);
   dom.saveQuickTimeBtn.disabled = false;
   dom.saveQuickTimeBtn.textContent = gcal?.isConnected() ? '儲存並同步' : '儲存變更';
   dom.quickTimeDialog.showModal();
@@ -2884,6 +2982,14 @@ async function saveQuickTimeDialog() {
     return;
   }
 
+  const checkedColorEl = /** @type {HTMLInputElement | null} */ (
+    dom.quickTimeForm.querySelector('input[name="quickTimeColor"]:checked')
+  );
+  const selectedColor = checkedColorEl ? checkedColorEl.value : '';
+  const initialColor = dom.quickTimeForm.dataset.initialColor || '';
+  const colorChanged = Boolean(selectedColor && selectedColor !== initialColor);
+  const nextColorId = colorChanged ? getGcalColorIdForHex(selectedColor) : null;
+
   const s = parseTimeToMinutes(startTime);
   const e = parseTimeToMinutes(endTime);
   const minutes =
@@ -2898,15 +3004,20 @@ async function saveQuickTimeDialog() {
     dom.saveQuickTimeBtn.disabled = true;
     dom.saveQuickTimeBtn.textContent = '同步中…';
     try {
+      /** @type {any} */
+      const updatePayload = {
+        title: task.title,
+        dateStr: state.selectedDate,
+        startTime,
+        endTime,
+        description: task.description || '',
+      };
+      if (colorChanged && nextColorId) {
+        updatePayload.colorId = nextColorId;
+      }
       await gcal.updateEvent(
         task.gcalEventId,
-        {
-          title: task.title,
-          dateStr: state.selectedDate,
-          startTime,
-          endTime,
-          description: task.description || '',
-        },
+        updatePayload,
         task.calendarId || 'primary'
       );
     } catch (/** @type {any} */ err) {
@@ -2920,6 +3031,23 @@ async function saveQuickTimeDialog() {
   task.startTime = startTime;
   task.endTime = endTime;
   task.minutes = minutes;
+  if (colorChanged) {
+    task.color = selectedColor;
+    if (nextColorId) {
+      task.gcalColorId = nextColorId;
+    }
+    if (task.gcalEventId) {
+      const prevMeta = taskMetaMap[task.gcalEventId] || {};
+      taskMetaMap[task.gcalEventId] = {
+        ...prevMeta,
+        done: task.done,
+        color: selectedColor,
+        customColor: selectedColor,
+        origGcalColorId: nextColorId || prevMeta.origGcalColorId || null,
+      };
+      persistTaskMeta();
+    }
+  }
 
   dom.quickTimeDialog.close();
   quickTimeTaskId = null;
@@ -3417,6 +3545,7 @@ async function toggleTaskDone(taskId) {
   taskMetaMap[task.gcalEventId] = {
     done: nextDone,
     color: task.color,
+    customColor: prevMeta.customColor || null,
     origGcalColorId,
     origCalendarId,
   };
@@ -3602,10 +3731,7 @@ function openTaskDialog(editingTask, presetStartMin) {
     dom.taskStartInput.value = editingTask.startTime;
     dom.taskEndInput.value = editingTask.endTime;
     dom.taskMinutesInput.value = String(editingTask.minutes);
-    const radio = /** @type {HTMLInputElement | null} */ (
-      dom.taskForm.querySelector(`input[name="taskColor"][value="${editingTask.color}"]`)
-    );
-    if (radio) radio.checked = true;
+    setColorPickerValue(dom.taskForm, 'taskColor', editingTask);
     dom.deleteTaskBtn.hidden = false;
   } else {
     const slot =
@@ -3805,8 +3931,12 @@ async function pullFromGoogleCalendar(silent = false) {
       const savedMeta = taskMetaMap[ev.gcalEventId];
       const isDone = Boolean(ev.isFromDoneCalendar) || hasDonePrefix(ev.title);
       const cleanTitle = stripDoneFormatting(ev.title);
+      const gcalHex = ev.gcalColorId ? GCAL_COLOR_ID_TO_HEX[ev.gcalColorId] : '';
       const baseColor = ev.calendarColor || (savedMeta ? savedMeta.color : PALETTE[idx % PALETTE.length]);
-      const color = resolveCategoryColor(cleanTitle, ev.calendarSummary || '', baseColor);
+      const color =
+        gcalHex ||
+        savedMeta?.customColor ||
+        resolveCategoryColor(cleanTitle, ev.calendarSummary || '', baseColor);
       const origGcalColorId =
         savedMeta?.origGcalColorId !== undefined
           ? savedMeta.origGcalColorId
@@ -3814,7 +3944,13 @@ async function pullFromGoogleCalendar(silent = false) {
       const origCalendarId = ev.isFromDoneCalendar
         ? (savedMeta?.origCalendarId || 'primary')
         : (ev.calendarId || 'primary');
-      taskMetaMap[ev.gcalEventId] = { done: isDone, color, origGcalColorId, origCalendarId };
+      taskMetaMap[ev.gcalEventId] = {
+        done: isDone,
+        color,
+        customColor: savedMeta?.customColor || null,
+        origGcalColorId,
+        origCalendarId,
+      };
 
       return {
         id: `gcal-${ev.gcalEventId}`,
@@ -4010,8 +4146,8 @@ function bindEvents() {
     const checkedColor = /** @type {HTMLInputElement | null} */ (
       dom.taskForm.querySelector('input[name="taskColor"]:checked')
     );
-    const color = checkedColor ? checkedColor.value : '#38bdf8';
     const existingId = dom.taskIdInput.value;
+    const color = checkedColor ? checkedColor.value : existingId ? '' : '#039be5';
 
     if (!title || !startTime || !endTime) {
       showToast('請填寫名稱、開始時間與結束時間');
@@ -4023,21 +4159,40 @@ function bindEvents() {
     if (existingId) {
       const target = state.tasks.find((t) => t.id === existingId);
       if (!target) return;
+      const finalColor = color || target.color;
+      const colorId = color ? getGcalColorIdForHex(color) : target.gcalColorId || null;
       try {
-        await gcal.updateEvent(target.gcalEventId, {
+        /** @type {any} */
+        const updatePayload = {
           title: formatGcalSummary(title, target.done),
           dateStr: state.selectedDate,
           startTime,
           endTime,
           description,
-        });
+        };
+        if (color && colorId) {
+          updatePayload.colorId = colorId;
+        }
+        await gcal.updateEvent(
+          target.gcalEventId,
+          updatePayload,
+          target.calendarId || 'primary'
+        );
         target.title = title;
         target.description = description;
         target.startTime = startTime;
         target.endTime = endTime;
         target.minutes = minutes;
-        target.color = color;
-        taskMetaMap[target.gcalEventId] = { done: target.done, color };
+        target.color = finalColor;
+        if (colorId) target.gcalColorId = colorId;
+        const prevMeta = taskMetaMap[target.gcalEventId] || {};
+        taskMetaMap[target.gcalEventId] = {
+          ...prevMeta,
+          done: target.done,
+          color: finalColor,
+          customColor: color || prevMeta.customColor || null,
+          origGcalColorId: colorId || prevMeta.origGcalColorId || null,
+        };
         persistTaskMeta();
 
         renderTasks();
@@ -4047,6 +4202,7 @@ function bindEvents() {
         showToast(`更新 Google 日曆失敗：${err?.message || '未知錯誤'}`);
       }
     } else {
+      const colorId = getGcalColorIdForHex(color);
       try {
         const gcalEventId = await gcal.createEvent({
           title,
@@ -4054,8 +4210,15 @@ function bindEvents() {
           startTime,
           endTime,
           description,
+          colorId,
         });
-        taskMetaMap[gcalEventId] = { done: false, color };
+        taskMetaMap[gcalEventId] = {
+          done: false,
+          color,
+          customColor: color,
+          origGcalColorId: colorId,
+          origCalendarId: 'primary',
+        };
         persistTaskMeta();
 
         state.tasks.push({
@@ -4067,6 +4230,7 @@ function bindEvents() {
           startTime,
           endTime,
           minutes,
+          gcalColorId: colorId,
           color,
           done: false,
         });

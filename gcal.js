@@ -841,13 +841,18 @@ class GoogleCalendarSync {
    */
   async createEvent(payload) {
     const times = this.buildEventTimes(payload.dateStr, payload.startTime, payload.endTime);
+    /** @type {Record<string, any>} */
+    const body = {
+      summary: payload.title,
+      description: payload.description ?? '',
+      ...times,
+    };
+    if (typeof payload.colorId === 'string' && payload.colorId) {
+      body.colorId = payload.colorId;
+    }
     const created = await this.apiRequest(GCAL_API_BASE, {
       method: 'POST',
-      body: JSON.stringify({
-        summary: payload.title,
-        description: payload.description ?? '',
-        ...times,
-      }),
+      body: JSON.stringify(body),
     });
     return created.id;
   }
