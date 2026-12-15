@@ -1989,7 +1989,7 @@ function renderScheduleDetailClock(task) {
         c.setAttribute('r', radii[i].toFixed(2));
         c.setAttribute('fill', 'none');
         c.setAttribute('stroke', task.color);
-        c.setAttribute('stroke-opacity', '0.46');
+        c.setAttribute('stroke-opacity', '0.2');
         c.setAttribute('stroke-width', strokeW.toFixed(2));
         plannedGroup.appendChild(c);
       }
@@ -2002,7 +2002,7 @@ function renderScheduleDetailClock(task) {
         arc.setAttribute('d', buildArcPath(outerR, minStartDeg, minSweepDeg));
         arc.setAttribute('fill', 'none');
         arc.setAttribute('stroke', task.color);
-        arc.setAttribute('stroke-opacity', '0.46');
+        arc.setAttribute('stroke-opacity', '0.2');
         arc.setAttribute('stroke-width', strokeW.toFixed(2));
         arc.setAttribute('stroke-linecap', 'round');
         plannedGroup.appendChild(arc);
