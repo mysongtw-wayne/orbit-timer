@@ -4340,7 +4340,7 @@ body.is-clock-focus .schedule-note-box__text {
 
   body.is-clock-focus .schedule-detail-col {
     display: grid;
-    grid-template-columns: minmax(190px, 31%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-rows: auto auto auto 1fr;
     column-gap: clamp(8px, 1.5vw, 20px);
     row-gap: 8px;
@@ -4430,7 +4430,7 @@ body.is-clock-focus .schedule-note-box__text {
     grid-row: 1 / 5;
     align-self: center;
     justify-self: center;
-    width: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 28px), 66vw);
+    width: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 28px), 57vw);
     max-width: 100%;
     margin: 0;
   }
