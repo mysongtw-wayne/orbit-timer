@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=1.22.2">
+  <link rel="stylesheet" href="./styles.css?v=1.22.3">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -151,6 +151,7 @@
                   </div>
                 </div>
               </div>
+              <button type="button" class="schedule-back-now-btn" id="scheduleBackToNowBtn" hidden>回到現在</button>
               <a class="schedule-external-link" id="scheduleExternalLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
                 <span>如要編輯請前往</span>
                 <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -237,8 +238,6 @@
             <p class="schedule-detail-empty__desc" id="scheduleEmptyDesc">請先連結 Google 日曆同步今日行程，或點選右上角「新增待辦」建立時間區塊。</p>
             <button type="button" class="ctrl-btn ctrl-btn--primary" id="scheduleEmptyActionBtn">連結 Google 日曆</button>
           </div>
-
-          <button type="button" class="schedule-back-now-btn" id="scheduleBackToNowBtn" hidden>回到現在</button>
         </div>
 
         <!-- 任務框下方、螢幕防休眠上方：目標推進統計（按鍵顯示今日時數，點一下展開今日／本週／本月／累計） -->
@@ -282,7 +281,7 @@
           <span class="wake-lock-btn__label" id="wakeLockLabel">螢幕防休眠：OFF</span>
         </button>
 
-        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.22.2 · 2026/12/15 19:24</footer>
+        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.22.3 · 2026/12/16 10:51</footer>
       </aside>
     </section>
   </main>
@@ -508,7 +507,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=1.22.2" defer></script>
-  <script src="./app.js?v=1.22.2" defer></script>
+  <script src="./gcal.js?v=1.22.3" defer></script>
+  <script src="./app.js?v=1.22.3" defer></script>
 </body>
 </html>

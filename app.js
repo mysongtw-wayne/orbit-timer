@@ -2552,7 +2552,7 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
 function renderScheduleDetail(task) {
   if (!dom.scheduleDetailCard) return;
 
-  // 控制任務框底部的「回到現在／回到今天」按鈕（移至標記完成下方，不再顯示「正在檢視…」提示列）
+  // 控制「回到現在／回到今天」按鈕（緊接於任務說明之後，無行程空狀態時顯示於空狀態卡底部）
   if (dom.scheduleBackToNowBtn) {
     const isNotToday = state.selectedDate !== getTodayDateStr();
     const shouldShow = isNotToday || state.scheduleSelectionPinned;
@@ -2561,6 +2561,21 @@ function renderScheduleDetail(task) {
       dom.scheduleBackToNowBtn.textContent = isNotToday ? '回到今天' : '回到現在';
     }
   }
+
+  /**
+   * 依當前顯示區塊調整「回到現在／回到今天」按鈕掛載位置
+   * @param {boolean} showInEmptyCard
+   */
+  const placeBackToNowBtn = (showInEmptyCard) => {
+    if (!dom.scheduleBackToNowBtn) return;
+    if (showInEmptyCard) {
+      if (dom.scheduleBackToNowBtn.parentElement !== dom.scheduleDetailEmpty) {
+        dom.scheduleDetailEmpty.appendChild(dom.scheduleBackToNowBtn);
+      }
+    } else if (dom.scheduleNoteBox && dom.scheduleBackToNowBtn.parentElement !== dom.scheduleDetailView) {
+      dom.scheduleNoteBox.insertAdjacentElement('afterend', dom.scheduleBackToNowBtn);
+    }
+  };
 
   if (!task) {
     exitScheduleInlineEdit();
@@ -2571,6 +2586,7 @@ function renderScheduleDetail(task) {
         (Boolean(gcal?.isConnected()) || state.tasks.length > 0));
 
     if (isTodayFreeSlot) {
+      placeBackToNowBtn(false);
       dom.scheduleDetailEmpty.hidden = true;
       dom.scheduleDetailContent.hidden = false;
       dom.scheduleDetailCard.style.setProperty('--detail-color', isInspectingSlot ? '#38bdf8' : '#f43f5e');
@@ -2601,6 +2617,7 @@ function renderScheduleDetail(task) {
       return;
     }
 
+    placeBackToNowBtn(true);
     dom.scheduleDetailCard.style.removeProperty('--detail-color');
     dom.scheduleDetailContent.hidden = true;
     dom.scheduleDetailEmpty.hidden = false;
@@ -2613,6 +2630,8 @@ function renderScheduleDetail(task) {
     dom.scheduleEmptyActionBtn.textContent = connected ? '新增待辦行程' : '連結 Google 日曆';
     return;
   }
+
+  placeBackToNowBtn(false);
 
   dom.scheduleDetailEmpty.hidden = true;
   dom.scheduleDetailContent.hidden = false;
