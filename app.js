@@ -323,6 +323,7 @@ const dom = {
   scheduleExternalLink: /** @type {HTMLAnchorElement} */ (document.getElementById('scheduleExternalLink')),
   scheduleFocusNext: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNext')),
   scheduleFocusNextDot: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextDot')),
+  scheduleFocusNextLabel: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextLabel')),
   scheduleFocusNextTitle: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextTitle')),
   scheduleFocusNextDuration: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextDuration')),
   scheduleInlineForm: /** @type {HTMLFormElement} */ (document.getElementById('scheduleInlineForm')),
@@ -1595,6 +1596,9 @@ function updateClockDisplay() {
   ) {
     updateScheduleFreeSlotRemaining(now);
   }
+  if (dom.scheduleDetailContent && !dom.scheduleDetailContent.hidden) {
+    renderFocusNextTask(selectedTask, now);
+  }
   document.title = '一日行程 · Orbit Schedule';
 }
 
@@ -2617,10 +2621,11 @@ function findNextTaskForFocus(currentTask) {
 }
 
 /**
- * 更新專注畫面左側最下方的「下個任務名稱與時長」顯示
+ * 更新專注畫面左側最下方的「距下個任務剩餘時間」與「下個任務名稱／時長」顯示
  * @param {OrbitTask | null} currentTask
+ * @param {Date} [now=new Date()]
  */
-function renderFocusNextTask(currentTask) {
+function renderFocusNextTask(currentTask, now = new Date()) {
   if (!dom.scheduleFocusNext) return;
   const nextTask = findNextTaskForFocus(currentTask);
   if (!nextTask) {
@@ -2630,6 +2635,21 @@ function renderFocusNextTask(currentTask) {
   dom.scheduleFocusNext.hidden = false;
   if (dom.scheduleFocusNextDot) {
     dom.scheduleFocusNextDot.style.backgroundColor = nextTask.color || '#38bdf8';
+  }
+  if (dom.scheduleFocusNextLabel) {
+    let labelText = `下個任務 ${nextTask.startTime}`;
+    if (state.selectedDate === getTodayDateStr()) {
+      const nextStartDate = new Date(`${state.selectedDate}T${nextTask.startTime}:00`);
+      const diffMs = nextStartDate.getTime() - now.getTime();
+      if (diffMs > 0) {
+        if (diffMs < 60000) {
+          labelText = '距下個任務還有 不到 1 分';
+        } else {
+          labelText = `距下個任務還有 ${formatTaskDurationLabel(Math.ceil(diffMs / 60000))}`;
+        }
+      }
+    }
+    dom.scheduleFocusNextLabel.textContent = labelText;
   }
   if (dom.scheduleFocusNextTitle) {
     dom.scheduleFocusNextTitle.textContent = nextTask.title;
