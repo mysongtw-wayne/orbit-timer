@@ -2954,8 +2954,19 @@ function openQuickTimeDialog(task) {
   dom.quickTimeEndInput.value = task.endTime;
   setColorPickerValue(dom.quickTimeForm, 'quickTimeColor', task);
   dom.saveQuickTimeBtn.disabled = false;
+  if (dom.quickTimeDeleteBtn) dom.quickTimeDeleteBtn.disabled = false;
   dom.saveQuickTimeBtn.textContent = gcal?.isConnected() ? '儲存並同步' : '儲存變更';
   dom.quickTimeDialog.showModal();
+}
+
+/**
+ * 關閉「調整任務時間」彈窗並重設目標任務 ID
+ */
+function closeQuickTimeDialog() {
+  if (dom.quickTimeDialog?.open) {
+    dom.quickTimeDialog.close();
+  }
+  quickTimeTaskId = null;
 }
 
 /**
@@ -4250,9 +4261,14 @@ function bindEvents() {
   // 調整任務時間彈窗：刪除按鈕
   dom.quickTimeDeleteBtn?.addEventListener('click', async () => {
     if (!quickTimeTaskId) return;
-    const deleted = await deleteTaskById(quickTimeTaskId);
-    if (deleted) {
-      closeQuickTimeDialog();
+    if (dom.quickTimeDeleteBtn) dom.quickTimeDeleteBtn.disabled = true;
+    try {
+      const deleted = await deleteTaskById(quickTimeTaskId);
+      if (deleted) {
+        closeQuickTimeDialog();
+      }
+    } finally {
+      if (dom.quickTimeDeleteBtn) dom.quickTimeDeleteBtn.disabled = false;
     }
   });
 
@@ -4829,7 +4845,7 @@ function bindEvents() {
     e.preventDefault();
     saveQuickTimeDialog();
   });
-  dom.closeQuickTimeDialogBtn.addEventListener('click', () => dom.quickTimeDialog.close());
+  dom.closeQuickTimeDialogBtn.addEventListener('click', closeQuickTimeDialog);
   dom.quickTimeChips.forEach((chip) => {
     chip.addEventListener('click', () => {
       const shift = Number(chip.dataset.shift || '0');
@@ -4852,7 +4868,7 @@ function bindEvents() {
       e.target === dom.quickTimeDialog &&
       Date.now() - quickTimeOpenedAt > 350
     ) {
-      dom.quickTimeDialog.close();
+      closeQuickTimeDialog();
     }
     quickTimeBackdropDown = false;
   });
