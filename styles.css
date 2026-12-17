@@ -4216,6 +4216,10 @@ body {
   }
 }
 
+.schedule-focus-next {
+  display: none;
+}
+
 /* 極簡專注畫面：點擊時鐘進入（僅保留日期列、任務名稱、剩餘時間、放大置中時鐘與任務說明），再點恢復 */
 body.is-clock-focus .topbar,
 body.is-clock-focus .schedule-timeline-col,
@@ -4358,7 +4362,7 @@ body.is-clock-focus .schedule-note-box__text {
   body.is-clock-focus .schedule-detail-col {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     column-gap: clamp(8px, 1.5vw, 20px);
     row-gap: 8px;
     width: 100%;
@@ -4407,6 +4411,7 @@ body.is-clock-focus .schedule-note-box__text {
     grid-row: 4;
     align-self: start;
     width: 100%;
+    min-height: 0;
     margin-top: 2px;
     border: none;
     background: transparent;
@@ -4438,13 +4443,71 @@ body.is-clock-focus .schedule-note-box__text {
   }
 
   body.is-clock-focus .schedule-note-box__text {
-    max-height: 48dvh;
+    max-height: 36dvh;
     overflow-y: auto;
+  }
+
+  body.is-clock-focus .schedule-focus-next {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    grid-column: 1;
+    grid-row: 5;
+    align-self: end;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    text-align: left;
+  }
+
+  body.is-clock-focus .schedule-focus-next[hidden] {
+    display: none !important;
+  }
+
+  body.is-clock-focus .schedule-focus-next__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: clamp(0.72rem, 1.65vmin, 0.88rem);
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  body.is-clock-focus .schedule-focus-next__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-start);
+    flex-shrink: 0;
+  }
+
+  body.is-clock-focus .schedule-focus-next__content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+    width: 100%;
+    font-size: clamp(0.92rem, 2.2vmin, 1.18rem);
+    line-height: 1.35;
+  }
+
+  body.is-clock-focus .schedule-focus-next__title {
+    font-weight: 700;
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+
+  body.is-clock-focus .schedule-focus-next__duration {
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   body.is-clock-focus .schedule-clock-wrap {
     grid-column: 2;
-    grid-row: 1 / 5;
+    grid-row: 1 / 6;
     align-self: center;
     justify-self: center;
     width: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 28px), 57vw);

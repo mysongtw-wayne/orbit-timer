@@ -321,6 +321,10 @@ const dom = {
   scheduleNoteEditBtn: /** @type {HTMLButtonElement} */ (document.getElementById('scheduleNoteEditBtn')),
   scheduleNoteText: /** @type {HTMLElement} */ (document.getElementById('scheduleNoteText')),
   scheduleExternalLink: /** @type {HTMLAnchorElement} */ (document.getElementById('scheduleExternalLink')),
+  scheduleFocusNext: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNext')),
+  scheduleFocusNextDot: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextDot')),
+  scheduleFocusNextTitle: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextTitle')),
+  scheduleFocusNextDuration: /** @type {HTMLElement | null} */ (document.getElementById('scheduleFocusNextDuration')),
   scheduleInlineForm: /** @type {HTMLFormElement} */ (document.getElementById('scheduleInlineForm')),
   scheduleInlineTitle: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineTitle')),
   scheduleInlineStart: /** @type {HTMLInputElement} */ (document.getElementById('scheduleInlineStart')),
@@ -2546,6 +2550,96 @@ function updateScheduleFreeSlotRemaining(now = new Date()) {
 }
 
 /**
+ * 格式化任務預計時長文字（例如「1 小時 30 分」、「45 分」）
+ * @param {number} totalMinutes
+ * @returns {string}
+ */
+function formatTaskDurationLabel(totalMinutes) {
+  const safeMin = Math.max(0, Math.round(totalMinutes));
+  const hrs = Math.floor(safeMin / 60);
+  const mins = safeMin % 60;
+  if (hrs > 0) {
+    return mins > 0 ? `${hrs} 小時 ${mins} 分` : `${hrs} 小時`;
+  }
+  return `${mins} 分`;
+}
+
+/**
+ * 找出橫向專注畫面左側最下方要顯示的「下個任務」
+ * @param {OrbitTask | null} currentTask
+ * @returns {OrbitTask | null}
+ */
+function findNextTaskForFocus(currentTask) {
+  if (!currentTask) {
+    if (state.scheduleSelectionPinned && state.selectedScheduleSlotMin !== null) {
+      const slotMin = state.selectedScheduleSlotMin;
+      /** @type {OrbitTask | null} */
+      let best = null;
+      let bestStart = Infinity;
+      for (const t of state.tasks) {
+        if (t.done) continue;
+        const s = parseTimeToMinutes(t.startTime);
+        if (s !== null && s >= slotMin && s < bestStart) {
+          bestStart = s;
+          best = t;
+        }
+      }
+      return best;
+    }
+    return getNextUpcomingTask(new Date())?.task || null;
+  }
+
+  const curStart = parseTimeToMinutes(currentTask.startTime);
+  const curEnd = parseTimeToMinutes(currentTask.endTime);
+  if (curStart === null || curEnd === null) return null;
+  const curEndAdj = curEnd <= curStart ? (curEnd === 0 ? 1440 : curEnd + 1440) : curEnd;
+
+  /** @type {OrbitTask | null} */
+  let afterEndBest = null;
+  let afterEndStart = Infinity;
+  /** @type {OrbitTask | null} */
+  let afterStartBest = null;
+  let afterStartMin = Infinity;
+
+  for (const t of state.tasks) {
+    if (t.id === currentTask.id || t.done) continue;
+    const s = parseTimeToMinutes(t.startTime);
+    if (s === null) continue;
+    if (s >= curEndAdj && s < afterEndStart) {
+      afterEndStart = s;
+      afterEndBest = t;
+    } else if (s > curStart && s < afterStartMin) {
+      afterStartMin = s;
+      afterStartBest = t;
+    }
+  }
+  return afterEndBest || afterStartBest;
+}
+
+/**
+ * 更新專注畫面左側最下方的「下個任務名稱與時長」顯示
+ * @param {OrbitTask | null} currentTask
+ */
+function renderFocusNextTask(currentTask) {
+  if (!dom.scheduleFocusNext) return;
+  const nextTask = findNextTaskForFocus(currentTask);
+  if (!nextTask) {
+    dom.scheduleFocusNext.hidden = true;
+    return;
+  }
+  dom.scheduleFocusNext.hidden = false;
+  if (dom.scheduleFocusNextDot) {
+    dom.scheduleFocusNextDot.style.backgroundColor = nextTask.color || '#38bdf8';
+  }
+  if (dom.scheduleFocusNextTitle) {
+    dom.scheduleFocusNextTitle.textContent = nextTask.title;
+  }
+  if (dom.scheduleFocusNextDuration) {
+    dom.scheduleFocusNextDuration.textContent = `· ${formatTaskDurationLabel(nextTask.minutes)}`;
+  }
+}
+
+/**
  * 渲染右側任務詳情卡片
  * @param {OrbitTask | null} task
  */
@@ -2614,10 +2708,12 @@ function renderScheduleDetail(task) {
       } else {
         updateScheduleFreeSlotRemaining(new Date());
       }
+      renderFocusNextTask(null);
       return;
     }
 
     placeBackToNowBtn(true);
+    if (dom.scheduleFocusNext) dom.scheduleFocusNext.hidden = true;
     dom.scheduleDetailCard.style.removeProperty('--detail-color');
     dom.scheduleDetailContent.hidden = true;
     dom.scheduleDetailEmpty.hidden = false;
@@ -2704,6 +2800,7 @@ function renderScheduleDetail(task) {
   dom.scheduleDetailBadges.hidden = true;
 
   dom.scheduleToggleDoneBtn.textContent = task.done ? '取消完成' : '標記完成';
+  renderFocusNextTask(task);
 }
 
 /**
