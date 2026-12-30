@@ -1718,21 +1718,21 @@ function formatMinutesHuman(totalMinutes) {
 }
 
 /**
- * 建立垂直時間軸的每小時數字（06:00–00:00，6/12/18/00 較大）與整點輔助格線
+ * 建立垂直時間軸的每小時數字（06:00–00:00 視窗，隱藏頭尾易被裁切的 6 與 00，保留 7–23 並強調 12/18）與整點輔助格線
  */
 function buildScheduleGridlines() {
   if (dom.scheduleAxis) {
     dom.scheduleAxis.innerHTML = '';
-    for (let hour = 6; hour <= 24; hour++) {
+    for (let hour = 7; hour <= 23; hour++) {
       const mins = hour * 60;
       const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
-      const isMajor = hour === 6 || hour === 12 || hour === 18 || hour === 24;
+      const isMajor = hour === 12 || hour === 18;
       const label = document.createElement('span');
       label.className = isMajor
         ? 'schedule-axis__label schedule-axis__label--major'
         : 'schedule-axis__label schedule-axis__label--minor';
       label.style.setProperty('--pos', `${pct}%`);
-      label.textContent = hour === 24 ? '00' : String(hour);
+      label.textContent = String(hour);
       dom.scheduleAxis.appendChild(label);
     }
   }
