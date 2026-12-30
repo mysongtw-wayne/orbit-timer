@@ -15,7 +15,7 @@
   <title>一日行程 · Orbit Schedule</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=1.22.7">
+  <link rel="stylesheet" href="./styles.css?v=1.22.8">
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -96,14 +96,14 @@
       <!-- 選中色塊與右側詳情卡之間的動態引導連線層 -->
       <svg class="schedule-connector-svg" id="scheduleConnectorSvg" aria-hidden="true"></svg>
 
-      <!-- 左側：垂直時間軸 (06:00 – 22:00，支援 iPhone／iPad 雙指上下伸展縮放) -->
+      <!-- 左側：垂直時間軸 (06:00 – 00:00，支援 iPhone／iPad 雙指上下伸展縮放) -->
       <div class="schedule-timeline-col">
         <button type="button" class="schedule-zoom-reset-btn" id="scheduleZoomResetBtn" hidden title="點擊恢復 1x 一目全覽">1.0x ↺</button>
         <div class="schedule-timeline-scroll" id="scheduleTimelineScroll">
           <div class="schedule-timeline-wrap">
             <div class="schedule-axis" id="scheduleAxis" aria-hidden="true"></div>
 
-            <div class="schedule-bar" id="scheduleBar" role="listbox" aria-label="06:00 至 22:00 行程時間條">
+            <div class="schedule-bar" id="scheduleBar" role="listbox" aria-label="06:00 至 00:00 行程時間條">
               <div class="schedule-gridlines" id="scheduleGridlines" aria-hidden="true"></div>
               <div class="schedule-blocks" id="scheduleBlocks"></div>
               <div class="schedule-now-line" id="scheduleNowLine" hidden aria-hidden="true">
@@ -291,7 +291,7 @@
           <span class="wake-lock-btn__label" id="wakeLockLabel">螢幕防休眠：OFF</span>
         </button>
 
-        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.22.7 · 2026/12/21 08:55</footer>
+        <footer class="app-footer" aria-label="版本資訊">音老木製作 · v1.22.8 · 2026/12/30 09:51</footer>
       </aside>
     </section>
   </main>
@@ -517,7 +517,7 @@
   <!-- 輕量提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./gcal.js?v=1.22.7" defer></script>
-  <script src="./app.js?v=1.22.7" defer></script>
+  <script src="./gcal.js?v=1.22.8" defer></script>
+  <script src="./app.js?v=1.22.8" defer></script>
 </body>
 </html>

@@ -67,8 +67,8 @@ const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_PROGRESS_RADIUS;
 const RING_DAY_RADIUS = 212;   // 外圈：白天 06:00–18:00
 const RING_NIGHT_RADIUS = 164; // 內圈：晚上 18:00–06:00
 const SCHEDULE_START_MIN = 360; // 一日行程時間軸起點：06:00
-const SCHEDULE_END_MIN = 1320;  // 一日行程時間軸終點：22:00（22:00–06:00 為睡眠時間）
-const SCHEDULE_SPAN_MIN = SCHEDULE_END_MIN - SCHEDULE_START_MIN; // 16 小時 (960 分鐘)
+const SCHEDULE_END_MIN = 1440;  // 一日行程時間軸終點：00:00（午夜）
+const SCHEDULE_SPAN_MIN = SCHEDULE_END_MIN - SCHEDULE_START_MIN; // 18 小時 (1080 分鐘)
 
 /** Google 日曆官方精選 6 色（孔雀藍、鼠尾草綠、香蕉黃、橘子橘、番茄紅、葡萄紫） */
 const PALETTE = ['#039be5', '#33b679', '#f6bf26', '#f4511e', '#d50000', '#8e24aa'];
@@ -1718,28 +1718,28 @@ function formatMinutesHuman(totalMinutes) {
 }
 
 /**
- * 建立垂直時間軸的每小時數字（06:00–22:00，6/12/18/22 較大）與整點輔助格線
+ * 建立垂直時間軸的每小時數字（06:00–00:00，6/12/18/00 較大）與整點輔助格線
  */
 function buildScheduleGridlines() {
   if (dom.scheduleAxis) {
     dom.scheduleAxis.innerHTML = '';
-    for (let hour = 6; hour <= 22; hour++) {
+    for (let hour = 6; hour <= 24; hour++) {
       const mins = hour * 60;
       const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
-      const isMajor = hour === 6 || hour === 12 || hour === 18 || hour === 22;
+      const isMajor = hour === 6 || hour === 12 || hour === 18 || hour === 24;
       const label = document.createElement('span');
       label.className = isMajor
         ? 'schedule-axis__label schedule-axis__label--major'
         : 'schedule-axis__label schedule-axis__label--minor';
       label.style.setProperty('--pos', `${pct}%`);
-      label.textContent = String(hour);
+      label.textContent = hour === 24 ? '00' : String(hour);
       dom.scheduleAxis.appendChild(label);
     }
   }
 
   if (!dom.scheduleGridlines) return;
   dom.scheduleGridlines.innerHTML = '';
-  for (let hour = 7; hour <= 21; hour++) {
+  for (let hour = 7; hour <= 23; hour++) {
     const mins = hour * 60;
     const pct = ((mins - SCHEDULE_START_MIN) / SCHEDULE_SPAN_MIN) * 100;
     const line = document.createElement('div');
